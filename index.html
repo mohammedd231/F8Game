@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Match Rush</title>
+<meta name="claude:search" content="A two-player split-screen phone game. The screen is divided into a red half and a blue half, each showing a scattered set of pictures; one picture appears on both sides and the first player to tap it on their own side scores. Wrong taps give a point to the other team. Ten rounds, with a restart button, similar to the card game Spot It or Dobble.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--red:#e63946;--blue:#1d6fe0;--rbg:light-dark(#ffe1e3,#3a0f14);--bbg:light-dark(#dfeaff,#0c1a3a);--bar:#12141c;--ink:light-dark(#14161f,#f4f5fa)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{font-family:Fredoka,system-ui,sans-serif;color:var(--ink);background:var(--bar);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#game{display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);height:100dvh}
+.half{position:relative;overflow:hidden}
+#red{background:var(--rbg);transform:rotate(180deg)}
+#blue{background:var(--bbg)}
+.half::before{content:"";position:absolute;inset:0;border:6px solid var(--c);pointer-events:none;z-index:1}
+#red{--c:var(--red)}#blue{--c:var(--blue)}
+.tag{position:absolute;left:14px;top:10px;font-weight:700;font-size:15px;color:var(--c);z-index:2;pointer-events:none}
+.board{position:absolute;inset:34px 10px 10px;transition:opacity .2s}
+.half.locked .board{opacity:.35}
+.item{position:absolute;border:0;background:none;padding:0;line-height:1;transform:translate(-50%,-50%) rotate(var(--r)) scale(var(--s));font-size:min(12vw,8.5dvh);width:1.3em;height:1.3em;display:grid;place-items:center;border-radius:50%;transition:transform .15s}
+.item:active{transform:translate(-50%,-50%) rotate(var(--r)) scale(calc(var(--s)*.9))}
+.item.hit{background:#fff;box-shadow:0 0 0 5px #2bb673,0 0 24px #2bb673;animation:pop .5s}
+.item.miss{opacity:.4}
+@keyframes pop{50%{transform:translate(-50%,-50%) rotate(var(--r)) scale(calc(var(--s)*1.35))}}
+.x{position:absolute;transform:translate(-50%,-50%);width:min(16vw,11dvh);height:min(16vw,11dvh);pointer-events:none;z-index:3;animation:xin .25s}
+.x::before,.x::after{content:"";position:absolute;left:50%;top:50%;width:110%;height:16%;background:#e0141e;border-radius:8px;box-shadow:0 0 0 2px #fff}
+.x::before{transform:translate(-50%,-50%) rotate(45deg)}.x::after{transform:translate(-50%,-50%) rotate(-45deg)}
+@keyframes xin{from{transform:translate(-50%,-50%) scale(2);opacity:0}}
+.toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.8);z-index:4;padding:12px 20px;border-radius:16px;font-weight:700;font-size:clamp(18px,5.5vw,26px);text-align:center;white-space:nowrap;color:#fff;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.toast.bad{background:#e0141e}.toast.good{background:#2bb673}
+</style>
+<main id="game">
+<section class="half" id="red"><div class="tag">RED</div><div class="board" data-side="red"></div><div class="toast"></div><div class="cover"></div></section>
+
+<style>
+#bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:var(--bar);color:#fff;z-index:5}
+.score{display:flex;align-items:center;gap:8px;font-weight:700;font-size:28px;min-width:72px}
+.score i{display:block;width:14px;height:14px;border-radius:50%;font-style:normal}
+#rs{transform:rotate(180deg)}#rs i{background:var(--red)}#bs{justify-content:flex-end}#bs i{background:var(--blue)}
+.mid{display:flex;flex-direction:column;align-items:center;gap:4px}
+#round{font-size:14px;opacity:.85}
+#restart{min-height:44px;padding:0 18px;border-radius:22px;border:2px solid #fff3;background:#ffffff14;color:#fff;font-size:15px}
+#restart.arm{background:#ffd23f;color:#12141c;border-color:#ffd23f}
+</style>
+<div id="bar">
+  <div class="score" id="rs"><i></i><span id="rsv">0</span></div>
+  <div class="mid"><div id="round">Round 1 / 10</div><button id="restart">Restart</button></div>
+  <div class="score" id="bs"><span id="bsv">0</span><i></i></div>
+</div>
+
+<section class="half" id="blue"><div class="tag">BLUE</div><div class="board" data-side="blue"></div><div class="toast"></div><div class="cover"></div></section>
+</main>
+
+<style>
+.cover{position:absolute;inset:0;z-index:6;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center;background:color-mix(in srgb,var(--c) 92%,#000)}
+.cover.on{display:flex}
+.cover h2{margin:0;color:#fff;font-size:clamp(30px,9vw,48px);line-height:1.05}
+.cover p{margin:0;color:#fff;font-size:16px;max-width:30ch;opacity:.92}
+.go{min-height:52px;padding:0 30px;border:0;border-radius:26px;background:#fff;color:var(--c);font-weight:700;font-size:20px}
+.count{font-size:clamp(70px,24vw,120px);color:#fff;font-weight:700;line-height:1}
+</style>
+
+<script>
+{
+const POOL=["🍎","🍌","🍇","🍉","🍓","🍒","🍍","🥝","🥑","🥕","🌽","🍄","🧀","🍩","🍪","🎂","🍦","⚽","🏀","🎈","🎁","🔑","🔔","⭐","🌙","☀️","⚡","🔥","💧","🌈","🌵","🌻","🐶","🐱","🐸","🐼","🦊","🐙","🐢","🦋","🐝","🚗","🚀","✈️","⛵","🎸","🎧","📷","💡","⏰","🧲","🍕","🍔","🐳","🦁","🐧"];
+const N=8, ROUNDS=10;
+const $=s=>document.querySelector(s);
+const side={red:$("#red"),blue:$("#blue")};
+const other={red:"blue",blue:"red"};
+const NAME={red:"Red",blue:"Blue"};
+let score,round,match,playing,locked,timers=[];
+
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const later=(f,ms)=>timers.push(setTimeout(f,ms));
+
+let ac;
+function beep(f,d,type){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type||"sine";o.frequency.value=f;g.gain.setValueAtTime(.15,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+
+function layout(items){
+  const cells=shuffle([...Array(9).keys()]).slice(0,items.length);
+  return items.map((k,i)=>{
+    const c=cells[i]%3,r=cells[i]/3|0;
+    const x=(c+.5)/3*100+(Math.random()-.5)*14, y=(r+.5)/3*100+(Math.random()-.5)*12;
+    const s=(.8+Math.random()*.45).toFixed(2), rot=(Math.random()*80-40|0)+"deg";
+    return `<button class="item" data-k="${k}" style="left:${x}%;top:${y}%;--s:${s};--r:${rot}">${k}</button>`;
+  }).join("");
+}
+
+function newRound(){
+  const p=shuffle([...POOL]);
+  match=p[0];
+  const r=shuffle([match,...p.slice(1,N)]), b=shuffle([match,...p.slice(N,2*N-1)]);
+  side.red.querySelector(".board").innerHTML=layout(r);
+  side.blue.querySelector(".board").innerHTML=layout(b);
+  $("#round").textContent=`Round ${round} / ${ROUNDS}`;
+  locked={red:false,blue:false};
+  side.red.classList.remove("locked");side.blue.classList.remove("locked");
+  playing=true;
+}
+
+function toast(s,text,kind){
+  const t=side[s].querySelector(".toast");
+  t.textContent=text;t.className="toast on "+kind;
+  clearTimeout(t._t);t._t=setTimeout(()=>t.className="toast",1100);
+}
+
+function paint(){$("#rsv").textContent=score.red;$("#bsv").textContent=score.blue}
+
+function tap(s,btn){
+  if(!playing||locked[s]||btn.classList.contains("miss"))return;
+  if(btn.dataset.k===match){
+    playing=false;score[s]++;paint();beep(880,.15);later(()=>beep(1320,.2),120);
+    document.querySelectorAll(".item").forEach(e=>{if(e.dataset.k===match)e.classList.add("hit")});
+    toast(s,"+1","good");
+    later(()=>{if(round>=ROUNDS)finish();else{round++;newRound()}},1400);
+  }else{
+    const o=other[s];score[o]++;paint();beep(160,.3,"square");
+    btn.classList.add("miss");
+    const x=document.createElement("div");x.className="x";x.style.left=btn.style.left;x.style.top=btn.style.top;
+    btn.parentNode.appendChild(x);
+    toast(s,`Wrong! 1 point to ${NAME[o]}`,"bad");toast(o,"+1","good");
+    locked[s]=true;side[s].classList.add("locked");
+    later(()=>{locked[s]=false;side[s].classList.remove("locked")},900);
+  }
+}
+
+function cover(s,html){const c=side[s].querySelector(".cover");c.innerHTML=html;c.classList.toggle("on",!!html)}
+
+function intro(){
+  const h=`<h2>Match Rush</h2><p>One picture is on both sides. Find it on <b>your</b> side and tap it first. A wrong tap gives 1 point to the other team. ${ROUNDS} rounds.</p><button class="go">Start</button>`;
+  cover("red",h);cover("blue",h);
+}
+
+function countdown(){
+  timers.forEach(clearTimeout);timers=[];
+  let n=3;
+  const show=()=>{const h=`<div class="count">${n||"Go!"}</div>`;cover("red",h);cover("blue",h);beep(n?520:1040,.15)};
+  show();
+  const tick=()=>{n--;if(n>=0){show();later(tick,700)}else{cover("red","");cover("blue","");newRound()}};
+  later(tick,700);
+}
+
+function start(){score={red:0,blue:0};round=1;playing=false;paint();$("#round").textContent=`Round 1 / ${ROUNDS}`;
+  side.red.querySelector(".board").innerHTML="";side.blue.querySelector(".board").innerHTML="";countdown()}
+
+function finish(){
+  playing=false;$("#round").textContent="Game over";
+  const d=score.red===score.blue;
+  ["red","blue"].forEach(s=>{
+    const win=score[s]>score[other[s]];
+    cover(s,`<h2>${d?"It's a draw!":win?"You win! 🏆":"You lose"}</h2><p>${NAME[s]} ${score[s]} – ${score[other[s]]} ${NAME[other[s]]}</p><button class="go">Play again</button>`);
+  });
+}
+
+document.querySelectorAll(".board").forEach(b=>b.addEventListener("pointerdown",e=>{
+  const btn=e.target.closest(".item");if(btn){e.preventDefault();tap(b.dataset.side,btn)}
+}));
+document.querySelectorAll(".cover").forEach(c=>c.addEventListener("click",e=>{if(e.target.closest(".go"))start()}));
+
+const rb=$("#restart");let armT;
+rb.addEventListener("click",()=>{
+  if(rb.classList.contains("arm")){clearTimeout(armT);rb.classList.remove("arm");rb.textContent="Restart";start();return}
+  rb.classList.add("arm");rb.textContent="Tap again";
+  armT=setTimeout(()=>{rb.classList.remove("arm");rb.textContent="Restart"},2000);
+});
+
+score={red:0,blue:0};round=1;paint();intro();
+}
+</script>
+</body>
+</html>
