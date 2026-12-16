@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Match Rush</title>
-<meta name="claude:search" content="A two-player split-screen phone game. The screen is divided into a red half and a blue half, each showing a scattered set of pictures; one picture appears on both sides and the first player to tap it on their own side scores. Wrong taps give a point to the other team. Ten rounds, with a restart button, similar to the card game Spot It or Dobble.">
+<meta name="claude:search" content="A two-player split-screen phone game. The screen is divided into a red half and a blue half, each showing a scattered set of pictures; one picture appears on both sides and the first player to tap it on their own side scores. Wrong taps give a point to the other team. First to 5 points wins, with a restart button, similar to the card game Spot It or Dobble.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -57,7 +57,7 @@ button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 </style>
 <div id="bar">
   <div class="score" id="rs"><i></i><span id="rsv">0</span></div>
-  <div class="mid"><div id="round">Round 1 / 10</div><button id="restart">Restart</button></div>
+  <div class="mid"><div id="round">Round 1 · First to 5</div><button id="restart">Restart</button></div>
   <div class="score" id="bs"><span id="bsv">0</span><i></i></div>
 </div>
 
@@ -76,7 +76,7 @@ button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 <script>
 {
 const POOL=["🍎","🍌","🍇","🍉","🍓","🍒","🍍","🥝","🥑","🥕","🌽","🍄","🧀","🍩","🍪","🎂","🍦","⚽","🏀","🎈","🎁","🔑","🔔","⭐","🌙","☀️","⚡","🔥","💧","🌈","🌵","🌻","🐶","🐱","🐸","🐼","🦊","🐙","🐢","🦋","🐝","🚗","🚀","✈️","⛵","🎸","🎧","📷","💡","⏰","🧲","🍕","🍔","🐳","🦁","🐧"];
-const N=8, ROUNDS=10;
+const N=8, TARGET=5;
 const $=s=>document.querySelector(s);
 const side={red:$("#red"),blue:$("#blue")};
 const other={red:"blue",blue:"red"};
@@ -105,7 +105,7 @@ function newRound(){
   const r=shuffle([match,...p.slice(1,N)]), b=shuffle([match,...p.slice(N,2*N-1)]);
   side.red.querySelector(".board").innerHTML=layout(r);
   side.blue.querySelector(".board").innerHTML=layout(b);
-  $("#round").textContent=`Round ${round} / ${ROUNDS}`;
+  $("#round").textContent=`Round ${round} · First to ${TARGET}`;
   locked={red:false,blue:false};
   side.red.classList.remove("locked");side.blue.classList.remove("locked");
   playing=true;
@@ -125,13 +125,14 @@ function tap(s,btn){
     playing=false;score[s]++;paint();beep(880,.15);later(()=>beep(1320,.2),120);
     document.querySelectorAll(".item").forEach(e=>{if(e.dataset.k===match)e.classList.add("hit")});
     toast(s,"+1","good");
-    later(()=>{if(round>=ROUNDS)finish();else{round++;newRound()}},1400);
+    later(()=>{if(score[s]>=TARGET)finish();else{round++;newRound()}},1400);
   }else{
     const o=other[s];score[o]++;paint();beep(160,.3,"square");
     btn.classList.add("miss");
     const x=document.createElement("div");x.className="x";x.style.left=btn.style.left;x.style.top=btn.style.top;
     btn.parentNode.appendChild(x);
     toast(s,`Wrong! 1 point to ${NAME[o]}`,"bad");toast(o,"+1","good");
+    if(score[o]>=TARGET){playing=false;later(finish,1200);return}
     locked[s]=true;side[s].classList.add("locked");
     later(()=>{locked[s]=false;side[s].classList.remove("locked")},900);
   }
@@ -140,7 +141,7 @@ function tap(s,btn){
 function cover(s,html){const c=side[s].querySelector(".cover");c.innerHTML=html;c.classList.toggle("on",!!html)}
 
 function intro(){
-  const h=`<h2>Match Rush</h2><p>One picture is on both sides. Find it on <b>your</b> side and tap it first. A wrong tap gives 1 point to the other team. ${ROUNDS} rounds.</p><button class="go">Start</button>`;
+  const h=`<h2>Match Rush</h2><p>One picture is on both sides. Find it on <b>your</b> side and tap it first. A wrong tap gives 1 point to the other team. First team to ${TARGET} points wins.</p><button class="go">Start</button>`;
   cover("red",h);cover("blue",h);
 }
 
@@ -153,7 +154,7 @@ function countdown(){
   later(tick,700);
 }
 
-function start(){score={red:0,blue:0};round=1;playing=false;paint();$("#round").textContent=`Round 1 / ${ROUNDS}`;
+function start(){score={red:0,blue:0};round=1;playing=false;paint();$("#round").textContent=`Round 1 · First to ${TARGET}`;
   side.red.querySelector(".board").innerHTML="";side.blue.querySelector(".board").innerHTML="";countdown()}
 
 function finish(){
