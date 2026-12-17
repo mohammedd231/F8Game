@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Match Rush</title>
-<meta name="claude:search" content="A two-player split-screen phone game. The screen is divided into a red half and a blue half, each showing a scattered set of pictures; one picture appears on both sides and the first player to tap it on their own side scores. Wrong taps give a point to the other team. First to 5 points wins, with a restart button, similar to the card game Spot It or Dobble.">
+<title>F8 Games</title>
+<meta name="claude:search" content="Two team party games for a phone: Match Rush and Memory. In Match Rush the screen is split into a red and a blue half and players race to tap the one picture shown on both sides. In Memory the cards are shown for three seconds, then flipped, and the teams take turns finding pairs. The screen is divided into a red half and a blue half, each showing a scattered set of pictures; one picture appears on both sides and the first player to tap it on their own side scores. Wrong taps give a point to the other team. First to 5 points wins, with a restart button, similar to the card game Spot It or Dobble.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -15,6 +15,8 @@ html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
 body{font-family:Fredoka,system-ui,sans-serif;color:var(--ink);background:var(--bar);touch-action:manipulation;user-select:none;-webkit-user-select:none}
 button{font:inherit;cursor:pointer}
 button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+
+.hidden{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -42,7 +44,22 @@ button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 .toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .toast.bad{background:#e0141e}.toast.good{background:#2bb673}
 </style>
-<main id="game">
+<style>
+#menu{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:var(--bar);color:#fff;text-align:center}
+#menu h1{margin:0;font-size:clamp(36px,11vw,52px);line-height:1.05}
+#menu p{margin:0 0 10px;opacity:.75}
+.pick{width:min(100%,360px);min-height:96px;border:0;border-radius:22px;color:#fff;font-weight:700;font-size:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.pick small{font-weight:500;font-size:14px;opacity:.9}
+#goRush{background:linear-gradient(90deg,var(--red) 50%,var(--blue) 50%)}
+#goMem{background:#ffd23f;color:#12141c}
+</style>
+<section id="menu">
+  <h1>F8 Games</h1>
+  <p>Pick a game. Red team vs Blue team.</p>
+  <button class="pick" id="goRush">Match Rush<small>Race to tap the picture on both sides</small></button>
+  <button class="pick" id="goMem">Memory<small>Take turns finding pairs</small></button>
+</section>
+<main id="game" class="hidden">
 <section class="half" id="red"><div class="tag">RED</div><div class="board" data-side="red"></div><div class="toast"></div><div class="cover"></div></section>
 
 <style>
@@ -52,12 +69,13 @@ button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 #rs{transform:rotate(180deg)}#rs i{background:var(--red)}#bs{justify-content:flex-end}#bs i{background:var(--blue)}
 .mid{display:flex;flex-direction:column;align-items:center;gap:4px}
 #round{font-size:14px;opacity:.85}
-#restart{min-height:44px;padding:0 18px;border-radius:22px;border:2px solid #fff3;background:#ffffff14;color:#fff;font-size:15px}
+#bar .btns{display:flex;gap:6px}
+#restart,#toMenu{min-height:44px;padding:0 18px;border-radius:22px;border:2px solid #fff3;background:#ffffff14;color:#fff;font-size:15px}
 #restart.arm{background:#ffd23f;color:#12141c;border-color:#ffd23f}
 </style>
 <div id="bar">
   <div class="score" id="rs"><i></i><span id="rsv">0</span></div>
-  <div class="mid"><div id="round">Round 1 · First to 5</div><button id="restart">Restart</button></div>
+  <div class="mid"><div id="round">Round 1 · First to 5</div><div class="btns"><button id="toMenu">Menu</button><button id="restart">Restart</button></div></div>
   <div class="score" id="bs"><span id="bsv">0</span><i></i></div>
 </div>
 
@@ -72,6 +90,39 @@ button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 .go{min-height:52px;padding:0 30px;border:0;border-radius:26px;background:#fff;color:var(--c);font-weight:700;font-size:20px}
 .count{font-size:clamp(70px,24vw,120px);color:#fff;font-weight:700;line-height:1}
 </style>
+
+<style>
+#mem{--tc:var(--red);height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:light-dark(#f2f3f8,#0f1119);border:6px solid var(--tc);transition:border-color .3s;position:relative}
+.mh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px}
+.ms{font-weight:700;font-size:18px;display:flex;align-items:center;gap:6px}
+.ms b{font-size:28px}
+.ms.r{color:var(--red)}.ms.b{color:var(--blue)}
+#turn{padding:8px 14px;border-radius:20px;background:var(--tc);color:#fff;font-weight:700;font-size:16px;text-align:center;transition:background .3s}
+#grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:8px;padding:6px 12px;width:min(100%,520px);justify-self:center}
+.card{position:relative;border:0;padding:0;background:none;perspective:700px}
+.in{position:absolute;inset:0;transition:transform .4s;transform-style:preserve-3d}
+.card.up .in{transform:rotateY(180deg)}
+.f,.bk{position:absolute;inset:0;border-radius:12px;display:grid;place-items:center;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.bk{background:repeating-linear-gradient(45deg,#2b3050 0 10px,#343a60 10px 20px);color:#ffd23f;font-weight:700;font-size:20px;box-shadow:0 2px 0 #0003}
+.f{transform:rotateY(180deg);background:#fff;font-size:min(9vw,6.5dvh);box-shadow:0 2px 0 #0002}
+.card.got-red .f{background:#ffd9dc;box-shadow:inset 0 0 0 4px var(--red)}
+.card.got-blue .f{background:#d9e6ff;box-shadow:inset 0 0 0 4px var(--blue)}
+.card.no .f{box-shadow:inset 0 0 0 4px #e0141e}
+.mf{display:flex;justify-content:center;gap:8px;padding:8px 12px 12px}
+.mf button{min-height:44px;padding:0 20px;border-radius:22px;border:2px solid #8884;background:transparent;color:var(--ink);font-size:15px}
+.mf button.arm{background:#ffd23f;border-color:#ffd23f;color:#12141c}
+#mcover{position:absolute;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;background:color-mix(in srgb,var(--tc) 94%,#000);color:#fff}
+#mcover.on{display:flex}
+#mcover h2{margin:0;font-size:clamp(32px,10vw,50px);line-height:1.05}
+#mcover p{margin:0;font-size:18px}
+#mcover button{min-height:52px;padding:0 28px;border:0;border-radius:26px;background:#fff;color:#12141c;font-weight:700;font-size:19px}
+</style>
+<section id="mem" class="hidden">
+  <header class="mh"><div class="ms r">Red <b id="mr">0</b></div><div id="turn">Red's turn</div><div class="ms b"><b id="mb">0</b> Blue</div></header>
+  <div id="grid"></div>
+  <footer class="mf"><button id="mMenu">Menu</button><button id="mRestart">Restart</button></footer>
+  <div id="mcover"></div>
+</section>
 
 <script>
 {
@@ -178,7 +229,62 @@ rb.addEventListener("click",()=>{
   armT=setTimeout(()=>{rb.classList.remove("arm");rb.textContent="Restart"},2000);
 });
 
-score={red:0,blue:0};round=1;paint();intro();
+function show(id){["menu","game","mem"].forEach(x=>$("#"+x).classList.toggle("hidden",x!==id))}
+function stopRush(){timers.forEach(clearTimeout);timers=[];playing=false}
+$("#goRush").addEventListener("click",()=>{show("game");score={red:0,blue:0};round=1;paint();$("#round").textContent=`Round 1 · First to ${TARGET}`;
+  side.red.querySelector(".board").innerHTML="";side.blue.querySelector(".board").innerHTML="";intro()});
+$("#toMenu").addEventListener("click",()=>{stopRush();show("menu")});
+
+/* ---------- Memory ---------- */
+const PAIRS=10, PEEK=3000;
+const mem=$("#mem"),grid=$("#grid"),mc=$("#mcover");
+let deck,openC,turn,ms,busy,found,mt=[];
+const mlater=(f,ms_)=>mt.push(setTimeout(f,ms_));
+function setTurn(t){turn=t;mem.style.setProperty("--tc",`var(--${t})`);$("#turn").textContent=`${NAME[t]}'s turn`}
+function mpaint(){$("#mr").textContent=ms.red;$("#mb").textContent=ms.blue}
+function memStart(){
+  mt.forEach(clearTimeout);mt=[];mc.classList.remove("on");
+  const pick=shuffle([...POOL]).slice(0,PAIRS);
+  deck=shuffle([...pick,...pick]);openC=[];ms={red:0,blue:0};found=0;busy=true;mpaint();
+  grid.innerHTML=deck.map((k,i)=>`<button class="card up" data-i="${i}" aria-label="Card ${i+1}"><span class="in"><span class="bk">F8</span><span class="f">${k}</span></span></button>`).join("");
+  setTurn(Math.random()<.5?"red":"blue");
+  const first=turn;let n=PEEK/1000;
+  const tick=()=>{if(n>0){$("#turn").textContent=`Memorize… ${n}`;n--;mlater(tick,1000)}
+    else{grid.querySelectorAll(".card").forEach(c=>c.classList.remove("up"));setTurn(first);busy=false;beep(1040,.15)}};
+  tick();
+}
+grid.addEventListener("click",e=>{
+  const c=e.target.closest(".card");if(!c||busy||c.classList.contains("up"))return;
+  c.classList.add("up");openC.push(c);beep(600,.06);
+  if(openC.length<2)return;
+  busy=true;const[a,b]=openC;openC=[];
+  if(deck[a.dataset.i]===deck[b.dataset.i]){
+    a.classList.add("got-"+turn);b.classList.add("got-"+turn);ms[turn]++;found++;mpaint();
+    beep(880,.12);mlater(()=>beep(1320,.18),110);
+    $("#turn").textContent=`+1 ${NAME[turn]} · go again!`;
+    mlater(()=>{if(found===PAIRS)memEnd();else{setTurn(turn);busy=false}},700);
+  }else{
+    a.classList.add("no");b.classList.add("no");beep(160,.25,"square");
+    mlater(()=>{a.classList.remove("up","no");b.classList.remove("up","no");setTurn(other[turn]);busy=false},1000);
+  }
+});
+function memEnd(){
+  const d=ms.red===ms.blue,w=ms.red>ms.blue?"red":"blue";
+  if(!d)mem.style.setProperty("--tc",`var(--${w})`);else mem.style.setProperty("--tc","#555");
+  mc.innerHTML=`<h2>${d?"It's a draw!":NAME[w]+" wins! 🏆"}</h2><p>Red ${ms.red} – ${ms.blue} Blue</p><button id="mAgain">Play again</button>`;
+  mc.classList.add("on");beep(1040,.3);
+}
+mc.addEventListener("click",e=>{if(e.target.id==="mAgain")memStart()});
+$("#goMem").addEventListener("click",()=>{show("mem");memStart()});
+$("#mMenu").addEventListener("click",()=>{mt.forEach(clearTimeout);mt=[];show("menu")});
+const mrb=$("#mRestart");let marm;
+mrb.addEventListener("click",()=>{
+  if(mrb.classList.contains("arm")){clearTimeout(marm);mrb.classList.remove("arm");mrb.textContent="Restart";memStart();return}
+  mrb.classList.add("arm");mrb.textContent="Tap again";
+  marm=setTimeout(()=>{mrb.classList.remove("arm");mrb.textContent="Restart"},2000);
+});
+
+score={red:0,blue:0};round=1;paint();
 }
 </script>
 </body>
