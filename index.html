@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>F8 Games</title>
-<meta name="claude:search" content="Two team party games for a phone: Match Rush and Memory. In Match Rush the screen is split into a red and a blue half and players race to tap the one picture shown on both sides. In Memory the cards are shown for three seconds, then flipped, and the teams take turns finding pairs. The screen is divided into a red half and a blue half, each showing a scattered set of pictures; one picture appears on both sides and the first player to tap it on their own side scores. Wrong taps give a point to the other team. First to 5 points wins, with a restart button, similar to the card game Spot It or Dobble.">
+<meta name="claude:search" content="Three team party games for a phone: Match Rush, Memory and Horse Race. In Horse Race each team taps its half of the screen as fast as it can to push its horse to the finish line. In Match Rush the screen is split into a red and a blue half and players race to tap the one picture shown on both sides. In Memory the cards are shown for three seconds, then flipped, and the teams take turns finding pairs. The screen is divided into a red half and a blue half, each showing a scattered set of pictures; one picture appears on both sides and the first player to tap it on their own side scores. Wrong taps give a point to the other team. First to 5 points wins, with a restart button, similar to the card game Spot It or Dobble.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -52,12 +52,14 @@ button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 .pick small{font-weight:500;font-size:14px;opacity:.9}
 #goRush{background:linear-gradient(90deg,var(--red) 50%,var(--blue) 50%)}
 #goMem{background:#ffd23f;color:#12141c}
+#goRace{background:#2e8b3e}
 </style>
 <section id="menu">
   <h1>F8 Games</h1>
   <p>Pick a game. Red team vs Blue team.</p>
   <button class="pick" id="goRush">Match Rush<small>Race to tap the picture on both sides</small></button>
   <button class="pick" id="goMem">Memory<small>Take turns finding pairs</small></button>
+  <button class="pick" id="goRace">Horse Race<small>Tap faster than the other team</small></button>
 </section>
 <main id="game" class="hidden">
 <section class="half" id="red"><div class="tag">RED</div><div class="board" data-side="red"></div><div class="toast"></div><div class="cover"></div></section>
@@ -122,6 +124,41 @@ button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
   <div id="grid"></div>
   <footer class="mf"><button id="mMenu">Menu</button><button id="mRestart">Restart</button></footer>
   <div id="mcover"></div>
+</section>
+
+<style>
+#race{height:100dvh;display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr);background:var(--bar)}
+.pad{position:relative;overflow:hidden;display:grid;place-items:center;background:var(--pbg);touch-action:none}
+#padR{--c:var(--red);--pbg:var(--rbg);transform:rotate(180deg)}
+#padB{--c:var(--blue);--pbg:var(--bbg)}
+.pad::before{content:"";position:absolute;inset:0;border:6px solid var(--c);pointer-events:none}
+.rc{display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
+.hit{width:min(44vw,24dvh);aspect-ratio:1;border-radius:50%;background:var(--c);color:#fff;font-weight:700;font-size:min(10vw,5.5dvh);display:grid;place-items:center;box-shadow:0 10px 0 color-mix(in srgb,var(--c) 60%,#000);transition:transform .05s,box-shadow .05s}
+.pad.press .hit{transform:translateY(8px);box-shadow:0 2px 0 color-mix(in srgb,var(--c) 60%,#000)}
+.cnt{font-weight:700;font-size:20px;color:var(--c)}
+.track{background:#b5793f;border-block:8px solid #3f8f3a;position:relative;padding:6px 0 0}
+.lane{position:relative;height:clamp(44px,7dvh,60px);border-bottom:2px dashed #fff8}
+.lane .nm{position:absolute;right:40px;opacity:.85;top:50%;transform:translateY(-50%);font-weight:700;font-size:13px;color:#fff;padding:2px 8px;border-radius:10px}
+.lane.r .nm{background:var(--red)}.lane.b .nm{background:var(--blue)}
+.horse{--p:0;position:absolute;top:50%;left:calc(8px + (100% - 76px) * var(--p));transform:translateY(-50%) scaleX(-1);font-size:clamp(34px,5.5dvh,46px);line-height:1;transition:left .08s linear}
+.lane.r .horse{filter:drop-shadow(0 3px 0 var(--red))}
+.lane.b .horse{filter:drop-shadow(0 3px 0 var(--blue))}
+.finish{position:absolute;right:14px;top:6px;bottom:44px;width:16px;background:repeating-conic-gradient(#fff 0 25%,#111 0 50%) 0 0/8px 8px}
+.rbar{display:flex;justify-content:center;gap:8px;padding:6px;background:var(--bar)}
+.rbar button{min-height:40px;padding:0 18px;border-radius:20px;border:2px solid #fff3;background:#ffffff14;color:#fff;font-size:15px}
+.rbar button.arm{background:#ffd23f;color:#12141c;border-color:#ffd23f}
+.pad .cover.wait button{opacity:.4;pointer-events:none}
+.pad .cover button+button{background:transparent;color:#fff;border:2px solid #fff8}
+</style>
+<section id="race" class="hidden">
+  <div class="pad" id="padR" data-t="red"><div class="rc"><div class="hit">TAP!</div><div class="cnt" id="cR">0</div></div><div class="cover"></div></div>
+  <div class="track">
+    <div class="lane r"><span class="nm">RED</span><span class="horse" id="hR">🏇</span></div>
+    <div class="lane b"><span class="nm">BLUE</span><span class="horse" id="hB">🏇</span></div>
+    <div class="finish"></div>
+    <div class="rbar"><button id="rMenu">Menu</button><button id="rRestart">Restart</button></div>
+  </div>
+  <div class="pad" id="padB" data-t="blue"><div class="rc"><div class="hit">TAP!</div><div class="cnt" id="cB">0</div></div><div class="cover"></div></div>
 </section>
 
 <script>
@@ -229,11 +266,51 @@ rb.addEventListener("click",()=>{
   armT=setTimeout(()=>{rb.classList.remove("arm");rb.textContent="Restart"},2000);
 });
 
-function show(id){["menu","game","mem"].forEach(x=>$("#"+x).classList.toggle("hidden",x!==id))}
+function show(id){["menu","game","mem","race"].forEach(x=>$("#"+x).classList.toggle("hidden",x!==id))}
 function stopRush(){timers.forEach(clearTimeout);timers=[];playing=false}
 $("#goRush").addEventListener("click",()=>{show("game");score={red:0,blue:0};round=1;paint();$("#round").textContent=`Round 1 · First to ${TARGET}`;
   side.red.querySelector(".board").innerHTML="";side.blue.querySelector(".board").innerHTML="";intro()});
 $("#toMenu").addEventListener("click",()=>{stopRush();show("menu")});
+
+/* ---------- Horse Race ---------- */
+const GOAL=60;
+const pads={red:$("#padR"),blue:$("#padB")},horse={red:$("#hR"),blue:$("#hB")},cnt={red:$("#cR"),blue:$("#cB")};
+let rp={red:0,blue:0},rOn=false,rt=[];
+const rlater=(f,ms_)=>rt.push(setTimeout(f,ms_));
+function rcover(t,html){const c=pads[t].querySelector(".cover");c.classList.remove("wait");c.innerHTML=html;c.classList.toggle("on",!!html)}
+function rpaint(){["red","blue"].forEach(t=>{horse[t].style.setProperty("--p",Math.min(rp[t]/GOAL,1));cnt[t].textContent=`${rp[t]} / ${GOAL}`})}
+function raceStart(){
+  rt.forEach(clearTimeout);rt=[];rp={red:0,blue:0};rOn=false;rpaint();
+  let n=3;
+  const tick=()=>{const h=`<div class="count">${n||"GO!"}</div>`;rcover("red",h);rcover("blue",h);beep(n?520:1040,.15);
+    if(n){n--;rlater(tick,800)}else rlater(()=>{rcover("red","");rcover("blue","");rOn=true},400)};
+  tick();
+}
+function raceEnd(w){
+  rOn=false;beep(1040,.15);rlater(()=>beep(1560,.3),150);
+  ["red","blue"].forEach(t=>rcover(t,`<h2>${t===w?"You win! 🏆":"You lose"}</h2><p>${NAME[w]} crossed the line first · ${rp.red} – ${rp.blue}</p><button class="go" data-a="again">Play again</button><button class="go" data-a="menu">Menu</button>`));
+  ["red","blue"].forEach(t=>pads[t].querySelector(".cover").classList.add("wait"));
+  rlater(()=>["red","blue"].forEach(t=>pads[t].querySelector(".cover").classList.remove("wait")),1500);
+}
+Object.entries(pads).forEach(([t,pd])=>{
+  pd.addEventListener("pointerdown",e=>{
+    if(e.target.closest(".cover.on"))return;
+    e.preventDefault();if(!rOn)return;
+    rp[t]++;rpaint();pd.classList.add("press");setTimeout(()=>pd.classList.remove("press"),70);
+    if(rp[t]%5===0)beep(300+rp[t]*8,.04);
+    if(rp[t]>=GOAL)raceEnd(t);
+  });
+  pd.querySelector(".cover").addEventListener("click",e=>{const a=e.target.closest("button")?.dataset.a;if(a==="again")raceStart();if(a==="menu")stopRace()});
+});
+function stopRace(){rt.forEach(clearTimeout);rt=[];rOn=false;rcover("red","");rcover("blue","");show("menu")}
+$("#goRace").addEventListener("click",()=>{show("race");raceStart()});
+$("#rMenu").addEventListener("click",stopRace);
+const rrb=$("#rRestart");let rarm;
+rrb.addEventListener("click",()=>{
+  if(rrb.classList.contains("arm")){clearTimeout(rarm);rrb.classList.remove("arm");rrb.textContent="Restart";raceStart();return}
+  rrb.classList.add("arm");rrb.textContent="Tap again";
+  rarm=setTimeout(()=>{rrb.classList.remove("arm");rrb.textContent="Restart"},2000);
+});
 
 /* ---------- Memory ---------- */
 const PAIRS=10, PEEK=3000;
