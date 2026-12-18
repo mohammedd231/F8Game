@@ -74,7 +74,7 @@ const SB_URL="https://vuykcfntjnddiponkvnl.supabase.co";
 const SB_KEY="sb_publishable_N_rEQjCq1_PBIs66-kCukw_sq_Tq0uG";
 const LOCAL=location.search.includes("local=1");
 const F=location.search.includes("fast=1")?10:1;
-const MIN=4,MAX=10,T_REVEAL=5000/F,T_KILL=120000/F,T_NEWS=7000/F,T_VOTE=60000/F,T_RESULT=7000/F;
+const MIN=4,MAX=10,T_REVEAL=5000/F,T_KILL=35000/F,T_NEWS=7000/F,T_VOTE=60000/F,T_RESULT=7000/F;
 
 const $=s=>document.querySelector(s);
 const view=$("#view");
@@ -156,7 +156,7 @@ function sendRole(id){
 }
 function hostStart(){
   H.players.forEach(x=>{x.st="alive";delete x.why});
-  H.killer=shuffle(H.players.map(x=>x.id))[0];H.faked=false;H.round=0;H.winner=null;H.news=null;H.result=null;
+  H.killer=shuffle(H.players.map(x=>x.id))[0];H.faked=false;H.round=0;H.winner=null;H.endWhy="";H.news=null;H.result=null;
   H.players.forEach(x=>sendRole(x.id));
   setPhase("reveal",T_REVEAL);
   setTimeout(()=>H.players.forEach(x=>sendRole(x.id)),1200);
@@ -169,10 +169,10 @@ function endKill(){
   let t=H.killTarget;
   if(!t||P(t).st!=="alive"){const pool=aliveInnocents();t=pool.length?shuffle(pool)[0]:null}
   if(t){P(t).st="dead";P(t).why="killed";if(t===H.killer)H.faked=true}
-  H.news={killed:t,idle};
+  H.news={killed:t,idle,final:aliveInnocents().length<=1};
   setPhase("news",T_NEWS);
 }
-function afterNews(){if(aliveInnocents().length<=1)return finish("killer");H.votes={};setPhase("vote",T_VOTE)}
+function afterNews(){if(aliveInnocents().length<=1){H.endWhy="Only "+aliveInnocents().length+" innocent was left alive, so there was no vote.";return finish("killer")}H.votes={};setPhase("vote",T_VOTE)}
 function endVote(){
   const n={};Object.values(H.votes).forEach(v=>n[v]=(n[v]||0)+1);
   const top=Math.max(0,...Object.values(n));const lead=Object.keys(n).filter(k=>n[k]===top);
@@ -180,12 +180,12 @@ function endVote(){
   if(top===0||lead.length>1)res.tie=true;
   else{
     const id=lead[0];res.out=id;
-    if(id===H.killer){H.result=res;return finish("town")}
+    if(id===H.killer){H.result=res;H.endWhy="The team voted out the killer.";return finish("town")}
     const c=P(id);res.was=c.st;if(c.st==="alive"){c.st="out";c.why="voted"}
   }
   H.result=res;setPhase("result",T_RESULT);
 }
-function afterResult(){if(aliveInnocents().length<=1)return finish("killer");startKill()}
+function afterResult(){if(aliveInnocents().length<=1){H.endWhy="Only "+aliveInnocents().length+" innocent was left alive.";return finish("killer")}startKill()}
 function finish(w){H.winner=w;H.phase="end";H.deadline=0;broadcast()}
 function hostTick(){
   if(!H)return;
@@ -204,7 +204,7 @@ function pub(){
   const tapped=H.phase==="kill"?aliveIds().filter(id=>H.taps[id]).length:0;
   return{host:myId,phase:H.phase,round:H.round,rem:H.deadline?Math.max(0,H.deadline-Date.now()):0,
     players:H.players.map(x=>({id:x.id,name:x.name,st:x.st,why:x.why||null})),
-    news:H.news,result:H.result,winner:H.winner,killer:H.phase==="end"?H.killer:null,
+    news:H.news,result:H.result,winner:H.winner,endWhy:H.phase==="end"?H.endWhy:"",killer:H.phase==="end"?H.killer:null,
     tapped,need:H.phase==="kill"?aliveIds().length:0,
     voted:H.phase==="vote"?Object.keys(H.votes).length:0,nvoters:H.phase==="vote"?voters().length:0}
 }
@@ -267,7 +267,7 @@ function render(){
   if(ph==="reveal"){
     view.innerHTML=!role?`<div class="stack center"><p class="mute">Getting your role…</p></div>`:
     K?`<div class="role k"><div class="hero">🔪</div><h2>You are the KILLER</h2><p>Each round tap a name to kill them. You can even kill yourself to fake your death. Don't get caught.</p></div><p class="mute" style="text-align:center">Hide your screen!</p>`
-     :`<div class="role t"><div class="hero">🙂</div><h2>You are innocent</h2><p>Find the killer. Every round, tap any name within 2 minutes or you're out.</p></div><p class="mute" style="text-align:center">Hide your screen!</p>`;
+     :`<div class="role t"><div class="hero">🙂</div><h2>You are innocent</h2><p>Find the killer. Every round, tap any name within 35 seconds or you're out.</p></div><p class="mute" style="text-align:center">Hide your screen!</p>`;
     return;
   }
   if(ph==="kill"){
@@ -287,7 +287,7 @@ function render(){
     else h=`<div class="stack center"><h2>Nobody was killed</h2></div>`;
     const idle=(n.idle||[]);
     if(idle.length)h+=`<div class="note">${idle.includes(myId)?"You didn't tap in time, so you're out.":idle.map(i=>esc(nameOf(i))).join(", ")+" didn't tap in time and "+(idle.length>1?"are":"is")+" out."}</div>`;
-    view.innerHTML=h+`<p class="mute" style="text-align:center">Voting starts soon. Talk it out!</p>`;
+    view.innerHTML=h+(n.final?`<div class="note" style="text-align:center">Only one innocent is left alive. No vote this time…</div>`:`<p class="mute" style="text-align:center">Voting starts soon. Talk it out!</p>`);
     return;
   }
   if(ph==="vote"){
@@ -309,7 +309,7 @@ function render(){
   }
   if(ph==="end"){
     const tw=S.winner==="town";
-    view.innerHTML=`<div class="role ${tw?"t":"k"}"><div class="hero">${tw?"🎉":"🔪"}</div><h2>${tw?"Innocents win!":"The killer wins!"}</h2><p>The killer was <b>${esc(nameOf(S.killer))}</b></p></div>
+    view.innerHTML=`<div class="role ${tw?"t":"k"}"><div class="hero">${tw?"🎉":"🔪"}</div><h2>${tw?"Innocents win!":"The killer wins!"}</h2><p>The killer was <b>${esc(nameOf(S.killer))}</b></p>${S.endWhy?`<p style="opacity:.9;font-size:15px">${esc(S.endWhy)}</p>`:""}</div>
     ${S.host===myId?`<button class="btn" id="again">Play again</button>`:`<p class="mute" style="text-align:center">Waiting for the host to start again…</p>`}
     <a class="btn alt" href="./" style="display:grid;place-items:center;text-decoration:none;color:var(--ink)">Leave</a>`;
     const a=$("#again");if(a)a.onclick=()=>{role=null;toHost("start",{})};
