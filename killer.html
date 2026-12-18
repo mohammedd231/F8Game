@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Killer · F8 Games</title>
+<meta name="claude:search" content="A hidden-killer party game for 4 to 10 players, each on their own phone, joined by a room code. One player is secretly the killer and picks a victim each round while everyone taps names so nobody can tell; then the group votes someone out. Similar to Mafia or Werewolf.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d0d13;--card:#1c1d28;--line:#2c2e3d;--ink:#f3f3f7;--mute:#a3a6b8;--red:#e0263c;--ok:#2bb673;--gold:#ffd23f}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink)}
+body{font:17px/1.45 Fredoka,system-ui,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button,input{font:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:16px 16px 24px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+.top a{color:var(--mute);text-decoration:none;font-size:15px}
+.top .code{font-weight:700;letter-spacing:.08em;color:var(--gold)}
+h1{margin:0;font-size:clamp(34px,10vw,48px);line-height:1.05}
+h2{margin:0;font-size:clamp(26px,8vw,36px);line-height:1.1}
+p{margin:0}
+.mute{color:var(--mute)}
+.stack{display:flex;flex-direction:column;gap:12px}
+.grow{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px}
+input{width:100%;min-height:52px;padding:0 16px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:18px}
+input.code-in{text-transform:uppercase;letter-spacing:.2em;font-weight:700;text-align:center}
+.btn{min-height:54px;border:0;border-radius:16px;background:var(--red);color:#fff;font-weight:700;font-size:19px;padding:0 20px}
+.btn.alt{background:var(--card);border:2px solid var(--line)}
+.btn:disabled{opacity:.4;cursor:default}
+.or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:14px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.err{color:#ff7b8a;min-height:1.4em;font-size:15px}
+.hero{font-size:64px;line-height:1}
+.list{display:flex;flex-direction:column;gap:8px}
+.li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-radius:14px;background:var(--card)}
+.li button{border:0;background:none;color:var(--mute);font-size:20px;min-width:44px;min-height:44px}
+.big-code{font-size:56px;font-weight:700;letter-spacing:.12em;color:var(--gold);line-height:1}
+.timer{font-size:15px;color:var(--mute);display:flex;justify-content:space-between}
+.timer b{color:var(--ink);font-size:22px}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--red);transition:width 1s linear}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.nm{min-height:64px;border-radius:16px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:18px;font-weight:700;padding:6px 8px;overflow-wrap:anywhere}
+.nm.sel{border-color:var(--gold);background:#3a3216}
+.nm.dead{color:var(--mute)}
+.nm small{display:block;font-weight:500;font-size:13px;color:var(--mute)}
+.role{border-radius:24px;padding:36px 20px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+.role.k{background:var(--red)}
+.role.t{background:#1f5f3c}
+.note{padding:12px 14px;border-radius:14px;background:var(--card);font-size:15px;color:var(--mute)}
+.center{text-align:center;align-items:center}
+.pill{display:inline-block;padding:4px 10px;border-radius:12px;background:var(--card);font-size:14px;color:var(--mute)}
+@keyframes pulse{50%{transform:scale(1.08)}}
+.pulse{animation:pulse 1s infinite}
+</style>
+<div id="app">
+  <div class="top"><a href="./">← F8 Games</a><span class="code" id="topCode"></span></div>
+  <div id="view" class="grow"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const SB_URL="https://vuykcfntjnddiponkvnl.supabase.co";
+const SB_KEY="sb_publishable_N_rEQjCq1_PBIs66-kCukw_sq_Tq0uG";
+const LOCAL=location.search.includes("local=1");
+const F=location.search.includes("fast=1")?10:1;
+const MIN=4,MAX=10,T_REVEAL=5000/F,T_KILL=120000/F,T_NEWS=7000/F,T_VOTE=60000/F,T_RESULT=7000/F;
+
+const $=s=>document.querySelector(s);
+const view=$("#view");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rid=()=>Math.random().toString(36).slice(2,10);
+let myId;try{myId=sessionStorage.getItem("kid")||rid();sessionStorage.setItem("kid",myId)}catch(e){myId=rid()}
+
+let net=null,code="",myName="",isHost=false,role=null,S=null,lastRx=0,joinT=null,uiSel=null,uiPhase="";
+
+/* ---------- network ---------- */
+function connect(c){
+  if(LOCAL){
+    const bc=new BroadcastChannel("k-"+c);
+    bc.onmessage=e=>rx(e.data.t,e.data.p);
+    net={send:(t,p)=>bc.postMessage({t,p}),close:()=>bc.close()};
+    return Promise.resolve();
+  }
+  if(!window.supabase)return Promise.reject("lib");
+  const sb=window.supabase.createClient(SB_URL,SB_KEY);
+  const ch=sb.channel("killer-"+c,{config:{broadcast:{self:false}}});
+  ch.on("broadcast",{event:"m"},({payload})=>rx(payload.t,payload.p));
+  return new Promise((res,rej)=>{
+    const to=setTimeout(()=>rej("timeout"),10000);
+    ch.subscribe(st=>{
+      if(st==="SUBSCRIBED"){clearTimeout(to);net={send:(t,p)=>ch.send({type:"broadcast",event:"m",payload:{t,p}}),close:()=>sb.removeChannel(ch)};res()}
+      else if(st==="CHANNEL_ERROR"||st==="TIMED_OUT"){clearTimeout(to);rej(st)}
+    });
+  });
+}
+function toHost(t,p){if(isHost)hostRx(t,p);else net&&net.send(t,p)}
+function rx(t,p){
+  if(isHost){hostRx(t,p);return}
+  if(t==="state"){lastRx=Date.now();if(S&&S.phase==="end"&&p.phase!=="end")role=null;S=p;S._rx=Date.now();if(S.players.some(x=>x.id===myId)&&joinT){clearInterval(joinT);joinT=null}
+    if(S.phase!=="lobby"&&!role&&S.players.some(x=>x.id===myId))toHost("need",{id:myId});
+    render()}
+  else if(t==="role"&&p.to===myId){role=p.role;render()}
+}
+
+/* ---------- host logic ---------- */
+let H=null,tick=null;
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function hostInit(){
+  H={players:[{id:myId,name:myName,st:"alive"}],phase:"lobby",round:0,killer:null,faked:false,deadline:0,taps:{},votes:{},killTarget:null,news:null,result:null,winner:null};
+  tick=setInterval(hostTick,500);
+}
+const P=id=>H.players.find(x=>x.id===id);
+const aliveIds=()=>H.players.filter(x=>x.st==="alive").map(x=>x.id);
+const aliveInnocents=()=>aliveIds().filter(id=>id!==H.killer);
+function tappers(){const a=aliveIds();if(H.faked&&P(H.killer).st==="dead")a.push(H.killer);return a}
+const voters=()=>aliveIds();
+function hostRx(t,p){
+  if(t==="join"){
+    const ex=P(p.id);
+    if(ex){ex.name=p.name}
+    else if(H.phase==="lobby"&&H.players.length<MAX)H.players.push({id:p.id,name:p.name,st:"alive"});
+    broadcast();
+  }else if(t==="need"){if(H.killer)sendRole(p.id)}
+  else if(t==="tap"&&H.phase==="kill"){
+    if(!tappers().includes(p.id))return;
+    H.taps[p.id]=p.target;
+    if(p.id===H.killer){
+      const valid=aliveIds().includes(p.target)&&!(p.target===H.killer&&H.faked);
+      if(valid)H.killTarget=p.target;
+    }
+    if(tappers().every(id=>H.taps[id]))H.deadline=Math.min(H.deadline,Date.now()+1500);
+    broadcast();
+  }else if(t==="vote"&&H.phase==="vote"){
+    if(!voters().includes(p.id)||p.target===p.id)return;
+    const c=P(p.target);if(!c||c.st==="out")return;
+    H.votes[p.id]=p.target;
+    if(voters().every(id=>H.votes[id]))H.deadline=Math.min(H.deadline,Date.now()+1500);
+    broadcast();
+  }else if(t==="kick"&&H.phase==="lobby"&&p.id!==myId){H.players=H.players.filter(x=>x.id!==p.id);broadcast()}
+  else if(t==="start"&&(H.phase==="lobby"||H.phase==="end")&&H.players.length>=MIN)hostStart();
+}
+function sendRole(id){
+  const r=id===H.killer?"killer":"town";
+  if(id===myId){role=r;render()}else net.send("role",{to:id,role:r});
+}
+function hostStart(){
+  H.players.forEach(x=>{x.st="alive";delete x.why});
+  H.killer=shuffle(H.players.map(x=>x.id))[0];H.faked=false;H.round=0;H.winner=null;H.news=null;H.result=null;
+  H.players.forEach(x=>sendRole(x.id));
+  setPhase("reveal",T_REVEAL);
+  setTimeout(()=>H.players.forEach(x=>sendRole(x.id)),1200);
+}
+function setPhase(ph,ms){H.phase=ph;H.deadline=Date.now()+ms;broadcast()}
+function startKill(){H.round++;H.taps={};H.killTarget=null;setPhase("kill",T_KILL)}
+function endKill(){
+  const idle=aliveInnocents().filter(id=>!H.taps[id]);
+  idle.forEach(id=>{P(id).st="out";P(id).why="idle"});
+  let t=H.killTarget;
+  if(!t||P(t).st!=="alive"){const pool=aliveInnocents();t=pool.length?shuffle(pool)[0]:null}
+  if(t){P(t).st="dead";P(t).why="killed";if(t===H.killer)H.faked=true}
+  H.news={killed:t,idle};
+  setPhase("news",T_NEWS);
+}
+function afterNews(){if(aliveInnocents().length<=1)return finish("killer");H.votes={};setPhase("vote",T_VOTE)}
+function endVote(){
+  const n={};Object.values(H.votes).forEach(v=>n[v]=(n[v]||0)+1);
+  const top=Math.max(0,...Object.values(n));const lead=Object.keys(n).filter(k=>n[k]===top);
+  let res={out:null,tie:false,was:null,counts:n};
+  if(top===0||lead.length>1)res.tie=true;
+  else{
+    const id=lead[0];res.out=id;
+    if(id===H.killer){H.result=res;return finish("town")}
+    const c=P(id);res.was=c.st;if(c.st==="alive"){c.st="out";c.why="voted"}
+  }
+  H.result=res;setPhase("result",T_RESULT);
+}
+function afterResult(){if(aliveInnocents().length<=1)return finish("killer");startKill()}
+function finish(w){H.winner=w;H.phase="end";H.deadline=0;broadcast()}
+function hostTick(){
+  if(!H)return;
+  if(H.deadline&&Date.now()>=H.deadline){
+    const ph=H.phase;H.deadline=0;
+    if(ph==="reveal")startKill();
+    else if(ph==="kill")endKill();
+    else if(ph==="news")afterNews();
+    else if(ph==="vote")endVote();
+    else if(ph==="result")afterResult();
+    return;
+  }
+  if(Date.now()-lastRx>1000)broadcast();
+}
+function pub(){
+  const tapped=H.phase==="kill"?aliveIds().filter(id=>H.taps[id]).length:0;
+  return{host:myId,phase:H.phase,round:H.round,rem:H.deadline?Math.max(0,H.deadline-Date.now()):0,
+    players:H.players.map(x=>({id:x.id,name:x.name,st:x.st,why:x.why||null})),
+    news:H.news,result:H.result,winner:H.winner,killer:H.phase==="end"?H.killer:null,
+    tapped,need:H.phase==="kill"?aliveIds().length:0,
+    voted:H.phase==="vote"?Object.keys(H.votes).length:0,nvoters:H.phase==="vote"?voters().length:0}
+}
+function broadcast(){lastRx=Date.now();S=pub();S._rx=Date.now();net&&net.send("state",S);render()}
+
+/* ---------- UI ---------- */
+const nameOf=id=>{const x=S&&S.players.find(p=>p.id===id);return x?x.name:"?"};
+const me=()=>S&&S.players.find(p=>p.id===myId);
+function remS(){if(!S||!S.rem)return 0;return Math.max(0,Math.ceil((S.rem-(Date.now()-S._rx))/1000))}
+function timerHTML(total){const r=remS();return`<div class="timer"><span>Time left</span><b>${Math.floor(r/60)}:${String(r%60).padStart(2,"0")}</b></div><div class="bar"><i style="width:${Math.min(100,r*1000/total*100)}%"></i></div>`}
+
+function homeView(err){
+  $("#topCode").textContent="";
+  view.innerHTML=`<div class="stack center"><div class="hero">🔪</div><h1>Killer</h1><p class="mute">One of you is the killer. Find them before it's too late. 4–10 players, each on their own phone.</p></div>
+  <div class="stack">
+    <input id="nm" maxlength="14" placeholder="Your name" autocomplete="off" value="${esc(myName)}">
+    <button class="btn" id="create">Create room</button>
+    <div class="or">or join a room</div>
+    <input id="cd" class="code-in" maxlength="4" placeholder="CODE" autocomplete="off">
+    <button class="btn alt" id="join">Join</button>
+    <div class="err" id="err">${err?esc(err):""}</div>
+  </div>`;
+  const getName=()=>{const n=$("#nm").value.trim();if(!n){$("#err").textContent="Type your name first";$("#nm").focus()}return n};
+  $("#create").onclick=async()=>{
+    const n=getName();if(!n)return;myName=n;
+    const c=Array.from({length:4},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.random()*24|0]).join("");
+    $("#err").textContent="Creating…";
+    try{await connect(c)}catch(e){$("#err").textContent="Couldn't connect. Check your internet.";return}
+    code=c;isHost=true;hostInit();broadcast();
+  };
+  $("#join").onclick=async()=>{
+    const n=getName();if(!n)return;myName=n;
+    const c=$("#cd").value.trim().toUpperCase();if(c.length!==4){$("#err").textContent="Room code is 4 letters";return}
+    $("#err").textContent="Joining…";
+    try{await connect(c)}catch(e){$("#err").textContent="Couldn't connect. Check your internet.";return}
+    code=c;isHost=false;
+    const send=()=>toHost("join",{id:myId,name:myName});send();joinT=setInterval(send,2000);
+    setTimeout(()=>{if(!S){clearInterval(joinT);joinT=null;net.close();net=null;homeView("Room "+c+" not found. Check the code.")}},7000);
+  };
+}
+
+function render(){
+  if(!S){return}
+  $("#topCode").textContent="Room "+code;
+  const m=me();
+  if(!m){view.innerHTML=`<div class="stack center"><h2>Game already started</h2><p class="mute">Wait for this game to end, then rejoin.</p></div>`;return}
+  if(uiPhase!==S.phase+S.round){uiSel=null;uiPhase=S.phase+S.round}
+  const ph=S.phase,K=role==="killer";
+  const alive=m.st==="alive",fakeDead=K&&m.st==="dead";
+
+  if(ph==="lobby"){
+    const host=S.host===myId;
+    view.innerHTML=`<div class="stack center"><p class="mute">Room code</p><div class="big-code">${esc(code)}</div><p class="mute">Friends open f8game.vercel.app → Killer → type this code</p></div>
+    <div class="list">${S.players.map(p=>`<div class="li"><span>${esc(p.name)}${p.id===S.host?' <span class="pill">host</span>':""}${p.id===myId?' <span class="pill">you</span>':""}</span>${host&&p.id!==myId?`<button data-kick="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">✕</button>`:""}</div>`).join("")}</div>
+    ${host?`<button class="btn" id="start" ${S.players.length<MIN?"disabled":""}>${S.players.length<MIN?`Need ${MIN-S.players.length} more player${MIN-S.players.length>1?"s":""}`:`Start game (${S.players.length} players)`}</button>`:`<p class="mute center" style="text-align:center">Waiting for the host to start…</p>`}`;
+    view.querySelectorAll("[data-kick]").forEach(b=>b.onclick=()=>toHost("kick",{id:b.dataset.kick}));
+    const st=$("#start");if(st)st.onclick=()=>toHost("start",{});
+    return;
+  }
+  if(ph==="reveal"){
+    view.innerHTML=!role?`<div class="stack center"><p class="mute">Getting your role…</p></div>`:
+    K?`<div class="role k"><div class="hero">🔪</div><h2>You are the KILLER</h2><p>Each round tap a name to kill them. You can even kill yourself to fake your death. Don't get caught.</p></div><p class="mute" style="text-align:center">Hide your screen!</p>`
+     :`<div class="role t"><div class="hero">🙂</div><h2>You are innocent</h2><p>Find the killer. Every round, tap any name within 2 minutes or you're out.</p></div><p class="mute" style="text-align:center">Hide your screen!</p>`;
+    return;
+  }
+  if(ph==="kill"){
+    if(!alive&&!fakeDead){view.innerHTML=deadView();return}
+    const targets=S.players.filter(p=>p.st==="alive");
+    view.innerHTML=`<div class="stack"><p class="pill" style="align-self:flex-start">Round ${S.round}</p><h2>Tap a name</h2><p class="mute">Everyone must tap at least once. You can change until time runs out.</p>${timerHTML(T_KILL)}</div>
+    <div class="grid">${targets.map(p=>`<button class="nm${uiSel===p.id?" sel":""}" data-t="${esc(p.id)}">${esc(p.name)}</button>`).join("")}</div>
+    <p class="mute" style="text-align:center">${uiSel?"✓ Tapped":"Not tapped yet"} · ${S.tapped}/${S.need} players tapped</p>`;
+    view.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{uiSel=b.dataset.t;toHost("tap",{id:myId,target:uiSel});render()});
+    return;
+  }
+  if(ph==="news"){
+    const n=S.news||{};let h="";
+    if(n.killed===myId)h=K?`<div class="role k"><div class="hero">😈</div><h2>Everyone thinks you're dead</h2><p>Keep killing quietly. You can't vote anymore.</p></div>`
+                         :`<div class="role k"><div class="hero">☠️</div><h2>You were killed</h2><p>Stay quiet. No hints!</p></div>`;
+    else if(n.killed)h=`<div class="stack center"><div class="hero">☠️</div><h2>${esc(nameOf(n.killed))} was killed</h2></div>`;
+    else h=`<div class="stack center"><h2>Nobody was killed</h2></div>`;
+    const idle=(n.idle||[]);
+    if(idle.length)h+=`<div class="note">${idle.includes(myId)?"You didn't tap in time, so you're out.":idle.map(i=>esc(nameOf(i))).join(", ")+" didn't tap in time and "+(idle.length>1?"are":"is")+" out."}</div>`;
+    view.innerHTML=h+`<p class="mute" style="text-align:center">Voting starts soon. Talk it out!</p>`;
+    return;
+  }
+  if(ph==="vote"){
+    if(!alive){view.innerHTML=deadView("Dead players can't vote. Watch quietly.");return}
+    const cands=S.players.filter(p=>p.st!=="out"&&p.id!==myId);
+    view.innerHTML=`<div class="stack"><h2>Who is the killer?</h2><p class="mute">Dead players are on the list too, in case one faked it.</p>${timerHTML(T_VOTE)}</div>
+    <div class="grid">${cands.map(p=>`<button class="nm${uiSel===p.id?" sel":""}${p.st==="dead"?" dead":""}" data-v="${esc(p.id)}">${esc(p.name)}${p.st==="dead"?"<small>☠️ dead</small>":""}</button>`).join("")}</div>
+    <p class="mute" style="text-align:center">${S.voted}/${S.nvoters} voted</p>`;
+    view.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{uiSel=b.dataset.v;toHost("vote",{id:myId,target:uiSel});render()});
+    return;
+  }
+  if(ph==="result"){
+    const r=S.result||{};let h;
+    if(r.tie)h=`<div class="stack center"><div class="hero">🤝</div><h2>Tie. Nobody is out.</h2></div>`;
+    else if(r.out===myId)h=`<div class="role k"><div class="hero">🗳️</div><h2>You were voted out</h2><p>You were innocent. Stay quiet.</p></div>`;
+    else h=`<div class="stack center"><div class="hero">🗳️</div><h2>${esc(nameOf(r.out))} ${r.was==="dead"?"was already dead":"was voted out"}</h2><p class="mute">…and was innocent. The killer is still out there.</p></div>`;
+    view.innerHTML=h+`<p class="mute" style="text-align:center">Next round starting…</p>`;
+    return;
+  }
+  if(ph==="end"){
+    const tw=S.winner==="town";
+    view.innerHTML=`<div class="role ${tw?"t":"k"}"><div class="hero">${tw?"🎉":"🔪"}</div><h2>${tw?"Innocents win!":"The killer wins!"}</h2><p>The killer was <b>${esc(nameOf(S.killer))}</b></p></div>
+    ${S.host===myId?`<button class="btn" id="again">Play again</button>`:`<p class="mute" style="text-align:center">Waiting for the host to start again…</p>`}
+    <a class="btn alt" href="./" style="display:grid;place-items:center;text-decoration:none;color:var(--ink)">Leave</a>`;
+    const a=$("#again");if(a)a.onclick=()=>{role=null;toHost("start",{})};
+    return;
+  }
+}
+function deadView(msg){
+  const m=me();const why=m.why==="idle"?"You're out (didn't tap)":m.why==="voted"?"You were voted out":"You're dead ☠️";
+  return`<div class="stack center"><div class="hero">👻</div><h2>${why}</h2><p class="mute">${msg||"Stay quiet and watch the others."}</p>${S.rem?timerHTML(S.phase==="vote"?T_VOTE:T_KILL):""}</div>`;
+}
+setInterval(()=>{if(S&&S.rem){document.querySelectorAll(".timer").forEach(t=>{const r=remS();t.querySelector("b").textContent=`${Math.floor(r/60)}:${String(r%60).padStart(2,"0")}`;const i=t.nextElementSibling&&t.nextElementSibling.querySelector("i");if(i){const tot=S.phase==="vote"?T_VOTE:T_KILL;i.style.width=Math.min(100,r*1000/tot*100)+"%"}})}},500);
+window.addEventListener("beforeunload",e=>{if(S&&S.phase!=="lobby"&&S.phase!=="end"){e.preventDefault()}});
+const _role=()=>role;Object.defineProperty(window,"__k",{value:{state:()=>S,role:_role}});
+homeView();
+}
+</script>
+</body>
+</html>
