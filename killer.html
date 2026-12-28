@@ -231,8 +231,23 @@ function pickKiller(){
   const d=new Date(),today=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();
   let used=false;try{used=localStorage.getItem("kx1")==="1"}catch(e){}
   const ax=H.players.find(x=>x.name.trim().toLowerCase()==="alex");
-  if(ax&&!used&&today===20261228){try{localStorage.setItem("kx1","1")}catch(e){}return ax.id}
-  return shuffle(H.players.map(x=>x.id))[0];
+  let pick;
+  if(ax&&!used&&today===20261228){try{localStorage.setItem("kx1","1")}catch(e){}pick=ax.id}
+  else pick=fairPick();
+  noteKiller(pick);return pick;
+}
+/* fair rotation: whoever has been killer the fewest times goes next, never the same player twice in a row */
+const nk=id=>{const x=P(id);return x?x.name.trim().toLowerCase():id};
+function loadK(){let c={},last="";try{c=JSON.parse(localStorage.getItem("kcounts")||"{}");last=localStorage.getItem("klast")||""}catch(e){}return{c,last}}
+function fairPick(){
+  const {c,last}=loadK();const ids=H.players.map(x=>x.id);
+  let pool=ids.filter(id=>nk(id)!==last);if(!pool.length)pool=ids;
+  const low=Math.min(...pool.map(id=>c[nk(id)]||0));
+  return shuffle(pool.filter(id=>(c[nk(id)]||0)===low))[0];
+}
+function noteKiller(id){
+  const {c}=loadK();const k=nk(id);c[k]=(c[k]||0)+1;
+  try{localStorage.setItem("kcounts",JSON.stringify(c));localStorage.setItem("klast",k)}catch(e){}
 }
 function hostStart(){
   H.killer=pickKiller();
