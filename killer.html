@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Killer · F8 Games</title>
+<meta name="claude:search" content="A hidden-killer party game for 4 to 10 players, each on their own phone, joined by a room code, in English or Turkish. One player is secretly the killer and picks a victim each round while everyone taps names so nobody can tell; then the group votes someone out. Similar to Mafia or Werewolf.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d0d13;--card:#1c1d28;--line:#2c2e3d;--ink:#f3f3f7;--mute:#a3a6b8;--red:#e0263c;--ok:#2bb673;--gold:#ffd23f}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink)}
+body{font:17px/1.45 Fredoka,system-ui,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button,input{font:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:16px 16px 24px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+.top a{color:var(--mute);text-decoration:none;font-size:15px}
+.top .right{display:flex;align-items:center;gap:10px}
+.top .code{font-weight:700;letter-spacing:.06em;color:var(--gold);font-size:15px}
+#lang{min-height:40px;padding:0 12px;border-radius:20px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:15px;display:flex;align-items:center;gap:6px}
+#lang span{opacity:.45}#lang span.on{opacity:1;font-weight:700;color:var(--gold)}
+h1{margin:0;font-size:clamp(34px,10vw,48px);line-height:1.05}
+h2{margin:0;font-size:clamp(26px,8vw,36px);line-height:1.1}
+p{margin:0}
+.mute{color:var(--mute)}
+.stack{display:flex;flex-direction:column;gap:12px}
+.grow{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px}
+input{width:100%;min-height:52px;padding:0 16px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:18px}
+input.code-in{text-transform:uppercase;letter-spacing:.2em;font-weight:700;text-align:center}
+.btn{min-height:54px;border:0;border-radius:16px;background:var(--red);color:#fff;font-weight:700;font-size:19px;padding:0 20px;display:grid;place-items:center;text-decoration:none}
+.btn.alt{background:var(--card);border:2px solid var(--line);color:var(--ink)}
+.btn.ghost{background:none;border:0;color:var(--mute);font-size:16px;min-height:44px;text-decoration:underline}
+.btn:disabled{opacity:.4;cursor:default}
+.or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:14px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.err{color:#ff7b8a;min-height:1.4em;font-size:15px}
+.hero{font-size:64px;line-height:1}
+.list{display:flex;flex-direction:column;gap:8px}
+.li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-radius:14px;background:var(--card)}
+.li button{border:0;background:none;color:var(--mute);font-size:20px;min-width:44px;min-height:44px}
+.big-code{font-size:56px;font-weight:700;letter-spacing:.12em;color:var(--gold);line-height:1}
+.timer{font-size:15px;color:var(--mute);display:flex;justify-content:space-between}
+.timer b{color:var(--ink);font-size:22px}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--red);transition:width 1s linear}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.nm{min-height:64px;border-radius:16px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:18px;font-weight:700;padding:6px 8px;overflow-wrap:anywhere}
+.nm.sel{border-color:var(--gold);background:#3a3216}
+.role{border-radius:24px;padding:36px 20px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+.role.k{background:var(--red)}
+.role.t{background:#1f5f3c}
+.note{padding:12px 14px;border-radius:14px;background:var(--card);font-size:15px;color:var(--mute)}
+.center{text-align:center;align-items:center}
+.pill{display:inline-block;padding:4px 10px;border-radius:12px;background:var(--card);font-size:14px;color:var(--mute)}
+.rules{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;counter-reset:r}
+.rules li{counter-increment:r;display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;align-items:start;padding:12px;border-radius:14px;background:var(--card);font-size:16px}
+.rules li::before{content:counter(r);width:36px;height:36px;border-radius:50%;background:var(--red);color:#fff;font-weight:700;display:grid;place-items:center}
+</style>
+<div id="app">
+  <div class="top"><a href="./" id="back"></a><div class="right"><span class="code" id="topCode"></span><button id="lang" aria-label="Language / Dil">🌐 <span data-l="en">EN</span><span data-l="tr">TR</span></button></div></div>
+  <div id="view" class="grow"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const SB_URL="https://vuykcfntjnddiponkvnl.supabase.co";
+const SB_KEY="sb_publishable_N_rEQjCq1_PBIs66-kCukw_sq_Tq0uG";
+const LOCAL=location.search.includes("local=1");
+const F=location.search.includes("fast=1")?10:1;
+const MIN=4,MAX=10,T_RULES=20000/F,T_REVEAL=5000/F,T_KILL=35000/F,T_NEWS=7000/F,T_VOTE=60000/F,T_RESULT=7000/F;
+
+/* ---------- text EN / TR ---------- */
+const TX={
+en:{back:"← F8 Games",title:"Killer",tag:"One of you is the killer. Find them before it's too late. 4–10 players, each on their own phone.",
+ name:"Your name",create:"Create room",or:"or join a room",join:"Join",how:"How to play",needName:"Type your name first",codeLen:"Room code is 4 letters",
+ creating:"Creating…",joining:"Joining…",noNet:"Couldn't connect. Check your internet.",notFound:c=>`Room ${c} not found. Check the code.`,
+ room:"Room",roomCode:"Room code",invite:"Friends open f8game.vercel.app → Killer → type this code",host:"host",you:"you",
+ need:n=>`Need ${n} more player${n>1?"s":""}`,start:n=>`Start game (${n} players)`,waitHost:"Waiting for the host to start…",
+ started:"Game already started",startedSub:"Wait for this game to end, then rejoin.",
+ rules:["One of you is secretly the killer. Your phone tells you your role. Don't show anyone!",
+  "Every round, everyone taps a name within 35 seconds. If you don't tap, you're out.",
+  "Only the killer's tap kills. Everyone taps, so nobody can tell who the killer is.",
+  "Then talk and vote. The player with the most votes is out. A tie means nobody is out.",
+  "Innocents win by voting out the killer. The killer wins when only one innocent is left."],
+ startsIn:n=>`Game starts in ${n}…`,startNow:"Ready, start now",backBtn:"Back",
+ getting:"Getting your role…",youKiller:"You are the KILLER",killerSub:"Each round, tap a name to kill that player. Don't get caught.",
+ youInn:"You are innocent",innSub:"Find the killer. Every round, tap any name within 35 seconds or you're out.",hide:"Hide your screen!",
+ round:n=>`Round ${n}`,tapName:"Tap a name",tapSub:"Everyone must tap at least once. You can change until time runs out.",timeLeft:"Time left",
+ tapped:"✓ Tapped",notTapped:"Not tapped yet",tappedN:(a,b)=>`${a}/${b} players tapped`,
+ youKilled:"You were killed",quiet:"Stay quiet. No hints!",wasKilled:n=>`${n} was killed`,nobodyKilled:"Nobody was killed",
+ youIdle:"You didn't tap in time, so you're out.",idle:(n,many)=>`${n} didn't tap in time and ${many?"are":"is"} out.`,
+ voteSoon:"Voting starts soon. Talk it out!",finalNews:"Only one innocent is left alive. No vote this time…",
+ who:"Who is the killer?",voteSub:"Vote for the player you think is the killer.",voted:(a,b)=>`${a}/${b} voted`,deadNoVote:"Dead players can't vote. Watch quietly.",
+ tie:"Tie. Nobody is out.",youOut:"You were voted out",youWereInn:"You were innocent. Stay quiet.",votedOut:n=>`${n} was voted out`,stillOut:"…and was innocent. The killer is still out there.",nextRound:"Next round starting…",
+ innWin:"Innocents win!",killWin:"The killer wins!",killerWas:n=>`The killer was <b>${n}</b>`,
+ whyLastNoVote:n=>`Only ${n} innocent was left alive, so there was no vote.`,whyLast:n=>`Only ${n} innocent was left alive.`,whyVoted:"The team voted out the killer.",
+ again:"Play again",waitAgain:"Waiting for the host to start again…",leave:"Leave",
+ outIdle:"You're out (didn't tap)",outVoted:"You were voted out",dead:"You're dead ☠️",watch:"Stay quiet and watch the others."},
+tr:{back:"← F8 Oyunları",title:"Katil",tag:"Aranızdan biri katil. Çok geç olmadan onu bulun. 4–10 oyuncu, herkes kendi telefonunda.",
+ name:"Adın",create:"Oda oluştur",or:"ya da bir odaya katıl",join:"Katıl",how:"Nasıl oynanır?",needName:"Önce adını yaz",codeLen:"Oda kodu 4 harfli",
+ creating:"Oluşturuluyor…",joining:"Katılınıyor…",noNet:"Bağlanılamadı. İnternetini kontrol et.",notFound:c=>`${c} odası bulunamadı. Kodu kontrol et.`,
+ room:"Oda",roomCode:"Oda kodu",invite:"Arkadaşların f8game.vercel.app → Katil'i açıp bu kodu yazsın",host:"kurucu",you:"sen",
+ need:n=>`${n} oyuncu daha gerekli`,start:n=>`Oyunu başlat (${n} oyuncu)`,waitHost:"Kurucunun başlatması bekleniyor…",
+ started:"Oyun zaten başladı",startedSub:"Bu oyunun bitmesini bekle, sonra tekrar katıl.",
+ rules:["Aranızdan biri gizlice katil. Rolünü telefonun söyleyecek. Kimseye gösterme!",
+  "Her turda herkes 35 saniye içinde bir isme dokunur. Dokunmayan oyundan çıkar.",
+  "Sadece katilin dokunduğu kişi ölür. Herkes dokunduğu için katilin kim olduğu anlaşılmaz.",
+  "Sonra konuşun ve oylayın. En çok oy alan oyundan çıkar. Oylar eşitse kimse çıkmaz.",
+  "Masumlar katili oylayıp çıkarırsa kazanır. Sadece bir masum kalırsa katil kazanır."],
+ startsIn:n=>`Oyun ${n} saniye içinde başlıyor…`,startNow:"Hazırız, başlat",backBtn:"Geri",
+ getting:"Rolün alınıyor…",youKiller:"Sen KATİLSİN",killerSub:"Her turda öldürmek istediğin kişinin adına dokun. Yakalanma.",
+ youInn:"Sen masumsun",innSub:"Katili bul. Her turda 35 saniye içinde bir isme dokun, yoksa oyundan çıkarsın.",hide:"Ekranını sakla!",
+ round:n=>`${n}. tur`,tapName:"Bir isme dokun",tapSub:"Herkes en az bir kez dokunmalı. Süre bitene kadar değiştirebilirsin.",timeLeft:"Kalan süre",
+ tapped:"✓ Dokundun",notTapped:"Henüz dokunmadın",tappedN:(a,b)=>`${a}/${b} oyuncu dokundu`,
+ youKilled:"Öldürüldün",quiet:"Sessiz kal. İpucu verme!",wasKilled:n=>`${n} öldürüldü`,nobodyKilled:"Kimse ölmedi",
+ youIdle:"Zamanında dokunmadın, oyundan çıktın.",idle:(n)=>`${n} zamanında dokunmadı ve oyundan çıktı.`,
+ voteSoon:"Oylama birazdan başlıyor. Tartışın!",finalNews:"Sadece bir masum hayatta kaldı. Bu sefer oylama yok…",
+ who:"Katil kim?",voteSub:"Katil olduğunu düşündüğün kişiye oy ver.",voted:(a,b)=>`${a}/${b} oy verdi`,deadNoVote:"Ölüler oy veremez. Sessizce izle.",
+ tie:"Berabere. Kimse çıkmadı.",youOut:"Oylamayla çıkarıldın",youWereInn:"Masumdun. Sessiz kal.",votedOut:n=>`${n} oylamayla çıkarıldı`,stillOut:"…ve masumdu. Katil hâlâ aranızda.",nextRound:"Sonraki tur başlıyor…",
+ innWin:"Masumlar kazandı!",killWin:"Katil kazandı!",killerWas:n=>`Katil: <b>${n}</b>`,
+ whyLastNoVote:n=>`Sadece ${n} masum hayatta kaldı, bu yüzden oylama yapılmadı.`,whyLast:n=>`Sadece ${n} masum hayatta kaldı.`,whyVoted:"Takım katili oylayıp çıkardı.",
+ again:"Tekrar oyna",waitAgain:"Kurucunun tekrar başlatması bekleniyor…",leave:"Çık",
+ outIdle:"Oyundan çıktın (dokunmadın)",outVoted:"Oylamayla çıkarıldın",dead:"Öldün ☠️",watch:"Sessiz kal ve diğerlerini izle."}
+};
+let LANG;try{LANG=localStorage.getItem("klang")}catch(e){}
+if(LANG!=="en"&&LANG!=="tr")LANG=(navigator.language||"").toLowerCase().startsWith("tr")?"tr":"en";
+const t=(k,...a)=>{const v=TX[LANG][k];return typeof v==="function"?v(...a):v};
+
+const $=s=>document.querySelector(s);
+const view=$("#view");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rid=()=>Math.random().toString(36).slice(2,10);
+let myId;try{myId=sessionStorage.getItem("kid")||rid();sessionStorage.setItem("kid",myId)}catch(e){myId=rid()}
+
+let net=null,code="",myName="",isHost=false,role=null,S=null,lastRx=0,joinT=null,uiSel=null,uiPhase="",homeErr="",showHow=false;
+
+function chrome(){
+  document.documentElement.lang=LANG;
+  $("#back").textContent=t("back");
+  document.querySelectorAll("#lang span").forEach(s=>s.classList.toggle("on",s.dataset.l===LANG));
+  $("#topCode").textContent=code&&S?t("room")+" "+code:"";
+}
+$("#lang").onclick=()=>{
+  const nm=$("#nm"),cd=$("#cd");const keepN=nm&&nm.value,keepC=cd&&cd.value;
+  LANG=LANG==="en"?"tr":"en";try{localStorage.setItem("klang",LANG)}catch(e){}
+  if(S)render();else{homeView();if(keepN)$("#nm").value=keepN;if(keepC&&$("#cd"))$("#cd").value=keepC}
+};
+
+/* ---------- network ---------- */
+function connect(c){
+  if(LOCAL){
+    const bc=new BroadcastChannel("k-"+c);
+    bc.onmessage=e=>rx(e.data.t,e.data.p);
+    net={send:(ty,p)=>bc.postMessage({t:ty,p}),close:()=>bc.close()};
+    return Promise.resolve();
+  }
+  if(!window.supabase)return Promise.reject("lib");
+  const sb=window.supabase.createClient(SB_URL,SB_KEY);
+  const ch=sb.channel("killer-"+c,{config:{broadcast:{self:false}}});
+  ch.on("broadcast",{event:"m"},({payload})=>rx(payload.t,payload.p));
+  return new Promise((res,rej)=>{
+    const to=setTimeout(()=>rej("timeout"),10000);
+    ch.subscribe(st=>{
+      if(st==="SUBSCRIBED"){clearTimeout(to);net={send:(ty,p)=>ch.send({type:"broadcast",event:"m",payload:{t:ty,p}}),close:()=>sb.removeChannel(ch)};res()}
+      else if(st==="CHANNEL_ERROR"||st==="TIMED_OUT"){clearTimeout(to);rej(st)}
+    });
+  });
+}
+function toHost(ty,p){if(isHost)hostRx(ty,p);else net&&net.send(ty,p)}
+function rx(ty,p){
+  if(isHost){hostRx(ty,p);return}
+  if(ty==="state"){lastRx=Date.now();if(S&&S.phase==="end"&&p.phase!=="end")role=null;S=p;S._rx=Date.now();
+    if(S.players.some(x=>x.id===myId)&&joinT){clearInterval(joinT);joinT=null}
+    if(S.phase!=="lobby"&&S.phase!=="rules"&&!role&&S.players.some(x=>x.id===myId))toHost("need",{id:myId});
+    render()}
+  else if(ty==="role"&&p.to===myId){role=p.role;render()}
+}
+
+/* ---------- host logic ---------- */
+let H=null;
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function hostInit(){
+  H={players:[{id:myId,name:myName,st:"alive"}],phase:"lobby",round:0,killer:null,deadline:0,taps:{},votes:{},killTarget:null,news:null,result:null,winner:null,endWhy:null};
+  setInterval(hostTick,500);
+}
+const P=id=>H.players.find(x=>x.id===id);
+const aliveIds=()=>H.players.filter(x=>x.st==="alive").map(x=>x.id);
+const aliveInnocents=()=>aliveIds().filter(id=>id!==H.killer);
+function hostRx(ty,p){
+  if(ty==="join"){
+    const ex=P(p.id);
+    if(ex){ex.name=p.name}
+    else if(H.phase==="lobby"&&H.players.length<MAX)H.players.push({id:p.id,name:p.name,st:"alive"});
+    broadcast();
+  }else if(ty==="need"){if(H.killer)sendRole(p.id)}
+  else if(ty==="tap"&&H.phase==="kill"){
+    if(!aliveIds().includes(p.id)||p.target===p.id)return;
+    H.taps[p.id]=p.target;
+    if(p.id===H.killer&&aliveInnocents().includes(p.target))H.killTarget=p.target;
+    if(aliveIds().every(id=>H.taps[id]))H.deadline=Math.min(H.deadline,Date.now()+1500);
+    broadcast();
+  }else if(ty==="vote"&&H.phase==="vote"){
+    if(!aliveIds().includes(p.id)||p.target===p.id||!aliveIds().includes(p.target))return;
+    H.votes[p.id]=p.target;
+    if(aliveIds().every(id=>H.votes[id]))H.deadline=Math.min(H.deadline,Date.now()+1500);
+    broadcast();
+  }else if(ty==="kick"&&H.phase==="lobby"&&p.id!==myId){H.players=H.players.filter(x=>x.id!==p.id);broadcast()}
+  else if(ty==="start"&&(H.phase==="lobby"||H.phase==="end")&&H.players.length>=MIN){
+    H.players.forEach(x=>{x.st="alive";delete x.why});
+    H.killer=null;H.round=0;H.winner=null;H.news=null;H.result=null;H.endWhy=null;
+    setPhase("rules",T_RULES);
+  }else if(ty==="go"&&H.phase==="rules")hostStart();
+}
+function sendRole(id){
+  const r=id===H.killer?"killer":"town";
+  if(id===myId){role=r;render()}else net.send("role",{to:id,role:r});
+}
+function hostStart(){
+  H.killer=shuffle(H.players.map(x=>x.id))[0];
+  H.players.forEach(x=>sendRole(x.id));
+  setPhase("reveal",T_REVEAL);
+  setTimeout(()=>H.players.forEach(x=>sendRole(x.id)),1200);
+}
+function setPhase(ph,ms){H.phase=ph;H.deadline=Date.now()+ms;broadcast()}
+function startKill(){H.round++;H.taps={};H.killTarget=null;setPhase("kill",T_KILL)}
+function endKill(){
+  const idle=aliveInnocents().filter(id=>!H.taps[id]);
+  idle.forEach(id=>{P(id).st="out";P(id).why="idle"});
+  let k=H.killTarget;
+  if(!k||P(k).st!=="alive"){const pool=aliveInnocents();k=pool.length?shuffle(pool)[0]:null}
+  if(k){P(k).st="dead";P(k).why="killed"}
+  H.news={killed:k,idle,final:aliveInnocents().length<=1};
+  setPhase("news",T_NEWS);
+}
+function afterNews(){if(aliveInnocents().length<=1){H.endWhy={k:"lastNoVote",n:aliveInnocents().length};return finish("killer")}H.votes={};setPhase("vote",T_VOTE)}
+function endVote(){
+  const n={};Object.values(H.votes).forEach(v=>n[v]=(n[v]||0)+1);
+  const top=Math.max(0,...Object.values(n));const lead=Object.keys(n).filter(k=>n[k]===top);
+  const res={out:null,tie:false};
+  if(top===0||lead.length>1)res.tie=true;
+  else{
+    const id=lead[0];res.out=id;
+    if(id===H.killer){H.result=res;H.endWhy={k:"voted"};return finish("town")}
+    P(id).st="out";P(id).why="voted";
+  }
+  H.result=res;setPhase("result",T_RESULT);
+}
+function afterResult(){if(aliveInnocents().length<=1){H.endWhy={k:"last",n:aliveInnocents().length};return finish("killer")}startKill()}
+function finish(w){H.winner=w;H.phase="end";H.deadline=0;broadcast()}
+function hostTick(){
+  if(!H)return;
+  if(H.deadline&&Date.now()>=H.deadline){
+    const ph=H.phase;H.deadline=0;
+    if(ph==="rules")hostStart();
+    else if(ph==="reveal")startKill();
+    else if(ph==="kill")endKill();
+    else if(ph==="news")afterNews();
+    else if(ph==="vote")endVote();
+    else if(ph==="result")afterResult();
+    return;
+  }
+  if(Date.now()-lastRx>1000)broadcast();
+}
+function pub(){
+  const a=aliveIds();
+  return{host:myId,phase:H.phase,round:H.round,rem:H.deadline?Math.max(0,H.deadline-Date.now()):0,
+    players:H.players.map(x=>({id:x.id,name:x.name,st:x.st,why:x.why||null})),
+    news:H.news,result:H.result,winner:H.winner,endWhy:H.phase==="end"?H.endWhy:null,killer:H.phase==="end"?H.killer:null,
+    tapped:H.phase==="kill"?a.filter(id=>H.taps[id]).length:0,need:H.phase==="kill"?a.length:0,
+    voted:H.phase==="vote"?Object.keys(H.votes).length:0,nvoters:H.phase==="vote"?a.length:0}
+}
+function broadcast(){lastRx=Date.now();S=pub();S._rx=Date.now();net&&net.send("state",S);render()}
+
+/* ---------- UI ---------- */
+const nameOf=id=>{const x=S&&S.players.find(p=>p.id===id);return x?x.name:"?"};
+const me=()=>S&&S.players.find(p=>p.id===myId);
+function remS(){if(!S||!S.rem)return 0;return Math.max(0,Math.ceil((S.rem-(Date.now()-S._rx))/1000))}
+const fmt=r=>`${Math.floor(r/60)}:${String(r%60).padStart(2,"0")}`;
+const total=()=>({kill:T_KILL,vote:T_VOTE,rules:T_RULES}[S.phase]||T_KILL);
+function timerHTML(){const r=remS();return`<div class="timer"><span>${t("timeLeft")}</span><b>${fmt(r)}</b></div><div class="bar"><i style="width:${Math.min(100,r*1000/total()*100)}%"></i></div>`}
+const rulesHTML=()=>`<ol class="rules">${t("rules").map(r=>`<li>${esc(r)}</li>`).join("")}</ol>`;
+
+function homeView(){
+  chrome();
+  if(showHow){
+    view.innerHTML=`<div class="stack"><h2>${t("how")}</h2>${rulesHTML()}<button class="btn alt" id="hb">${t("backBtn")}</button></div>`;
+    $("#hb").onclick=()=>{showHow=false;homeView()};return;
+  }
+  view.innerHTML=`<div class="stack center"><div class="hero">🔪</div><h1>${t("title")}</h1><p class="mute">${t("tag")}</p></div>
+  <div class="stack">
+    <input id="nm" maxlength="14" placeholder="${esc(t("name"))}" autocomplete="off" value="${esc(myName)}">
+    <button class="btn" id="create">${t("create")}</button>
+    <div class="or">${t("or")}</div>
+    <input id="cd" class="code-in" maxlength="4" placeholder="CODE" autocomplete="off">
+    <button class="btn alt" id="join">${t("join")}</button>
+    <button class="btn ghost" id="how">${t("how")}</button>
+    <div class="err" id="err">${esc(homeErr)}</div>
+  </div>`;
+  $("#how").onclick=()=>{myName=$("#nm").value.trim();showHow=true;homeView()};
+  const say=m=>{homeErr=m;$("#err").textContent=m};
+  const getName=()=>{const n=$("#nm").value.trim();if(!n){say(t("needName"));$("#nm").focus()}return n};
+  $("#create").onclick=async()=>{
+    const n=getName();if(!n)return;myName=n;
+    const c=Array.from({length:4},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.random()*24|0]).join("");
+    say(t("creating"));
+    try{await connect(c)}catch(e){say(t("noNet"));return}
+    homeErr="";code=c;isHost=true;hostInit();broadcast();
+  };
+  $("#join").onclick=async()=>{
+    const n=getName();if(!n)return;myName=n;
+    const c=$("#cd").value.trim().toUpperCase();if(c.length!==4){say(t("codeLen"));return}
+    say(t("joining"));
+    try{await connect(c)}catch(e){say(t("noNet"));return}
+    code=c;isHost=false;
+    const send=()=>toHost("join",{id:myId,name:myName});send();joinT=setInterval(send,2000);
+    setTimeout(()=>{if(!S){clearInterval(joinT);joinT=null;net.close();net=null;code="";homeErr=t("notFound",c);homeView()}},7000);
+  };
+}
+
+function render(){
+  if(!S)return;
+  chrome();
+  const m=me();
+  if(!m){view.innerHTML=`<div class="stack center"><h2>${t("started")}</h2><p class="mute">${t("startedSub")}</p></div>`;return}
+  if(uiPhase!==S.phase+S.round){uiSel=null;uiPhase=S.phase+S.round}
+  const ph=S.phase,K=role==="killer",alive=m.st==="alive",host=S.host===myId;
+  const mid=s=>`<p class="mute" style="text-align:center">${s}</p>`;
+
+  if(ph==="lobby"){
+    const left=MIN-S.players.length;
+    view.innerHTML=`<div class="stack center"><p class="mute">${t("roomCode")}</p><div class="big-code">${esc(code)}</div><p class="mute">${t("invite")}</p></div>
+    <div class="list">${S.players.map(p=>`<div class="li"><span>${esc(p.name)}${p.id===S.host?` <span class="pill">${t("host")}</span>`:""}${p.id===myId?` <span class="pill">${t("you")}</span>`:""}</span>${host&&p.id!==myId?`<button data-kick="${esc(p.id)}" aria-label="✕ ${esc(p.name)}">✕</button>`:""}</div>`).join("")}</div>
+    ${host?`<button class="btn" id="start" ${left>0?"disabled":""}>${left>0?t("need",left):t("start",S.players.length)}</button>`:mid(t("waitHost"))}`;
+    view.querySelectorAll("[data-kick]").forEach(b=>b.onclick=()=>toHost("kick",{id:b.dataset.kick}));
+    const st=$("#start");if(st)st.onclick=()=>toHost("start",{});
+    return;
+  }
+  if(ph==="rules"){
+    view.innerHTML=`<div class="stack"><h2>${t("how")}</h2>${rulesHTML()}</div>${mid(`<span id="rl">${t("startsIn",remS())}</span>`)}
+    ${host?`<button class="btn" id="go">${t("startNow")}</button>`:""}`;
+    const g=$("#go");if(g)g.onclick=()=>toHost("go",{});
+    return;
+  }
+  if(ph==="reveal"){
+    view.innerHTML=!role?mid(t("getting")):
+    K?`<div class="role k"><div class="hero">🔪</div><h2>${t("youKiller")}</h2><p>${t("killerSub")}</p></div>${mid(t("hide"))}`
+     :`<div class="role t"><div class="hero">🙂</div><h2>${t("youInn")}</h2><p>${t("innSub")}</p></div>${mid(t("hide"))}`;
+    return;
+  }
+  if(ph==="kill"){
+    if(!alive){view.innerHTML=deadView();return}
+    const targets=S.players.filter(p=>p.st==="alive"&&p.id!==myId);
+    view.innerHTML=`<div class="stack"><p class="pill" style="align-self:flex-start">${t("round",S.round)}</p><h2>${t("tapName")}</h2><p class="mute">${t("tapSub")}</p>${timerHTML()}</div>
+    <div class="grid">${targets.map(p=>`<button class="nm${uiSel===p.id?" sel":""}" data-t="${esc(p.id)}">${esc(p.name)}</button>`).join("")}</div>
+    ${mid(`${uiSel?t("tapped"):t("notTapped")} · ${t("tappedN",S.tapped,S.need)}`)}`;
+    view.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{uiSel=b.dataset.t;toHost("tap",{id:myId,target:uiSel});render()});
+    return;
+  }
+  if(ph==="news"){
+    const n=S.news||{};let h;
+    if(n.killed===myId)h=`<div class="role k"><div class="hero">☠️</div><h2>${t("youKilled")}</h2><p>${t("quiet")}</p></div>`;
+    else if(n.killed)h=`<div class="stack center"><div class="hero">☠️</div><h2>${t("wasKilled",esc(nameOf(n.killed)))}</h2></div>`;
+    else h=`<div class="stack center"><h2>${t("nobodyKilled")}</h2></div>`;
+    const idle=n.idle||[];
+    if(idle.length)h+=`<div class="note">${idle.includes(myId)?t("youIdle"):t("idle",idle.map(i=>esc(nameOf(i))).join(", "),idle.length>1)}</div>`;
+    view.innerHTML=h+(n.final?`<div class="note" style="text-align:center">${t("finalNews")}</div>`:mid(t("voteSoon")));
+    return;
+  }
+  if(ph==="vote"){
+    if(!alive){view.innerHTML=deadView(t("deadNoVote"));return}
+    const cands=S.players.filter(p=>p.st==="alive"&&p.id!==myId);
+    view.innerHTML=`<div class="stack"><h2>${t("who")}</h2><p class="mute">${t("voteSub")}</p>${timerHTML()}</div>
+    <div class="grid">${cands.map(p=>`<button class="nm${uiSel===p.id?" sel":""}" data-v="${esc(p.id)}">${esc(p.name)}</button>`).join("")}</div>
+    ${mid(t("voted",S.voted,S.nvoters))}`;
+    view.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{uiSel=b.dataset.v;toHost("vote",{id:myId,target:uiSel});render()});
+    return;
+  }
+  if(ph==="result"){
+    const r=S.result||{};let h;
+    if(r.tie)h=`<div class="stack center"><div class="hero">🤝</div><h2>${t("tie")}</h2></div>`;
+    else if(r.out===myId)h=`<div class="role k"><div class="hero">🗳️</div><h2>${t("youOut")}</h2><p>${t("youWereInn")}</p></div>`;
+    else h=`<div class="stack center"><div class="hero">🗳️</div><h2>${t("votedOut",esc(nameOf(r.out)))}</h2><p class="mute">${t("stillOut")}</p></div>`;
+    view.innerHTML=h+mid(t("nextRound"));
+    return;
+  }
+  if(ph==="end"){
+    const tw=S.winner==="town",w=S.endWhy;
+    const why=!w?"":w.k==="voted"?t("whyVoted"):w.k==="lastNoVote"?t("whyLastNoVote",w.n):t("whyLast",w.n);
+    view.innerHTML=`<div class="role ${tw?"t":"k"}"><div class="hero">${tw?"🎉":"🔪"}</div><h2>${tw?t("innWin"):t("killWin")}</h2><p>${t("killerWas",esc(nameOf(S.killer)))}</p>${why?`<p style="opacity:.9;font-size:15px">${why}</p>`:""}</div>
+    ${host?`<button class="btn" id="again">${t("again")}</button>`:mid(t("waitAgain"))}
+    <a class="btn alt" href="./">${t("leave")}</a>`;
+    const a=$("#again");if(a)a.onclick=()=>{role=null;toHost("start",{})};
+    return;
+  }
+}
+function deadView(msg){
+  const m=me();const why=m.why==="idle"?t("outIdle"):m.why==="voted"?t("outVoted"):t("dead");
+  return`<div class="stack center"><div class="hero">👻</div><h2>${why}</h2><p class="mute">${msg||t("watch")}</p>${S.rem?timerHTML():""}</div>`;
+}
+setInterval(()=>{
+  if(!S||!S.rem)return;const r=remS();
+  document.querySelectorAll(".timer b").forEach(b=>b.textContent=fmt(r));
+  document.querySelectorAll(".bar i").forEach(i=>i.style.width=Math.min(100,r*1000/total()*100)+"%");
+  const rl=$("#rl");if(rl)rl.textContent=t("startsIn",r);
+},500);
+window.addEventListener("beforeunload",e=>{if(S&&S.phase!=="lobby"&&S.phase!=="end")e.preventDefault()});
+Object.defineProperty(window,"__k",{value:{state:()=>S,role:()=>role}});
+homeView();
+}
+</script>
+</body>
+</html>

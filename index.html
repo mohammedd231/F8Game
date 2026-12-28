@@ -53,6 +53,7 @@ button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 #goRush{background:linear-gradient(90deg,var(--red) 50%,var(--blue) 50%)}
 #goMem{background:#ffd23f;color:#12141c}
 #goRace{background:#2e8b3e}
+#goKiller{background:#2a0d12;border:2px solid var(--red);text-decoration:none}
 </style>
 <section id="menu">
   <h1>F8 Games</h1>
@@ -60,6 +61,7 @@ button:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
   <button class="pick" id="goRush">Match Rush<small>Race to tap the picture on both sides</small></button>
   <button class="pick" id="goMem">Memory<small>Take turns finding pairs</small></button>
   <button class="pick" id="goRace">Horse Race<small>Tap faster than the other team</small></button>
+  <a class="pick" id="goKiller" href="killer.html">Killer 🔪<small>4–10 players · each on their own phone</small></a>
 </section>
 <main id="game" class="hidden">
 <section class="half" id="red"><div class="tag">RED</div><div class="board" data-side="red"></div><div class="toast"></div><div class="cover"></div></section>
