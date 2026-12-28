@@ -96,7 +96,7 @@ en:{back:"← F8 Games",title:"Killer",tag:"One of you is the killer. Find them 
  getting:"Getting your role…",youKiller:"You are the KILLER",killerSub:"Each round, tap a name to kill that player. Don't get caught.",
  youInn:"You are innocent",innSub:"Find the killer. Every round, tap any name within 35 seconds or you're out.",hide:"Hide your screen!",
  round:n=>`Round ${n}`,tapName:"Tap a name",tapSub:"Everyone must tap at least once. You can change until time runs out.",timeLeft:"Time left",
- tapped:"✓ Tapped",notTapped:"Not tapped yet",tappedN:(a,b)=>`${a}/${b} players tapped`,
+ tapped:"✓ Tapped",sending:"Sending…",notTapped:"Not tapped yet",tappedN:(a,b)=>`${a}/${b} players tapped`,
  youKilled:"You were killed",quiet:"Stay quiet. No hints!",wasKilled:n=>`${n} was killed`,nobodyKilled:"Nobody was killed",
  youIdle:"You didn't tap in time, so you're out.",idle:(n,many)=>`${n} didn't tap in time and ${many?"are":"is"} out.`,
  voteSoon:"Voting starts soon. Talk it out!",finalNews:"Only one innocent is left alive. No vote this time…",
@@ -121,7 +121,7 @@ tr:{back:"← F8 Oyunları",title:"Katil",tag:"Aranızdan biri katil. Çok geç 
  getting:"Rolün alınıyor…",youKiller:"Sen KATİLSİN",killerSub:"Her turda öldürmek istediğin kişinin adına dokun. Yakalanma.",
  youInn:"Sen masumsun",innSub:"Katili bul. Her turda 35 saniye içinde bir isme dokun, yoksa oyundan çıkarsın.",hide:"Ekranını sakla!",
  round:n=>`${n}. tur`,tapName:"Bir isme dokun",tapSub:"Herkes en az bir kez dokunmalı. Süre bitene kadar değiştirebilirsin.",timeLeft:"Kalan süre",
- tapped:"✓ Dokundun",notTapped:"Henüz dokunmadın",tappedN:(a,b)=>`${a}/${b} oyuncu dokundu`,
+ tapped:"✓ Dokundun",sending:"Gönderiliyor…",notTapped:"Henüz dokunmadın",tappedN:(a,b)=>`${a}/${b} oyuncu dokundu`,
  youKilled:"Öldürüldün",quiet:"Sessiz kal. İpucu verme!",wasKilled:n=>`${n} öldürüldü`,nobodyKilled:"Kimse ölmedi",
  youIdle:"Zamanında dokunmadın, oyundan çıktın.",idle:(n)=>`${n} zamanında dokunmadı ve oyundan çıktı.`,
  voteSoon:"Oylama birazdan başlıyor. Tartışın!",finalNews:"Sadece bir masum hayatta kaldı. Bu sefer oylama yok…",
@@ -160,7 +160,8 @@ $("#lang").onclick=()=>{
 function connect(c){
   if(LOCAL){
     const bc=new BroadcastChannel("k-"+c);
-    bc.onmessage=e=>rx(e.data.t,e.data.p);
+    const LOSSY=location.search.includes("lossy=1");
+    bc.onmessage=e=>{if(LOSSY&&Math.random()<.5)return;rx(e.data.t,e.data.p)};
     net={send:(ty,p)=>bc.postMessage({t:ty,p}),close:()=>bc.close()};
     return Promise.resolve();
   }
@@ -182,7 +183,7 @@ function rx(ty,p){
   if(ty==="state"){lastRx=Date.now();if(S&&S.phase==="end"&&p.phase!=="end")role=null;S=p;S._rx=Date.now();
     if(S.players.some(x=>x.id===myId)&&joinT){clearInterval(joinT);joinT=null}
     if(S.phase!=="lobby"&&S.phase!=="rules"&&!role&&S.players.some(x=>x.id===myId))toHost("need",{id:myId});
-    render()}
+    resend();render()}
   else if(ty==="role"&&p.to===myId){role=p.role;render()}
 }
 
@@ -207,12 +208,12 @@ function hostRx(ty,p){
     if(!aliveIds().includes(p.id)||p.target===p.id)return;
     H.taps[p.id]=p.target;
     if(p.id===H.killer&&aliveInnocents().includes(p.target))H.killTarget=p.target;
-    if(aliveIds().every(id=>H.taps[id]))H.deadline=Math.min(H.deadline,Date.now()+1500);
+    if(aliveIds().every(id=>H.taps[id])){H.deadline=Math.min(H.deadline,Date.now()+1500);H.early=true}
     broadcast();
   }else if(ty==="vote"&&H.phase==="vote"){
     if(!aliveIds().includes(p.id)||p.target===p.id||(p.target!=="__skip"&&!aliveIds().includes(p.target)))return;
     H.votes[p.id]=p.target;
-    if(aliveIds().every(id=>H.votes[id]))H.deadline=Math.min(H.deadline,Date.now()+1500);
+    if(aliveIds().every(id=>H.votes[id])){H.deadline=Math.min(H.deadline,Date.now()+1500);H.early=true}
     broadcast();
   }else if(ty==="kick"&&H.phase==="lobby"&&p.id!==myId){H.players=H.players.filter(x=>x.id!==p.id);broadcast()}
   else if(ty==="start"&&(H.phase==="lobby"||H.phase==="end")&&H.players.length>=MIN){
@@ -231,7 +232,7 @@ function hostStart(){
   setPhase("reveal",T_REVEAL);
   setTimeout(()=>H.players.forEach(x=>sendRole(x.id)),1200);
 }
-function setPhase(ph,ms){H.phase=ph;H.deadline=Date.now()+ms;broadcast()}
+function setPhase(ph,ms){H.early=false;H.phase=ph;H.deadline=Date.now()+ms;broadcast()}
 function startKill(){H.round++;H.taps={};H.killTarget=null;setPhase("kill",T_KILL)}
 function endKill(){
   const idle=aliveInnocents().filter(id=>!H.taps[id]);
@@ -260,7 +261,8 @@ function afterResult(){if(aliveInnocents().length<=1){H.endWhy={k:"last",n:alive
 function finish(w){H.winner=w;H.phase="end";H.deadline=0;broadcast()}
 function hostTick(){
   if(!H)return;
-  if(H.deadline&&Date.now()>=H.deadline){
+  const grace=(H.phase==="kill"||H.phase==="vote")&&!H.early?2500:0;
+  if(H.deadline&&Date.now()>=H.deadline+grace){H.early=false;
     const ph=H.phase;H.deadline=0;
     if(ph==="rules")hostStart();
     else if(ph==="reveal")startKill();
@@ -277,11 +279,24 @@ function pub(){
   return{host:myId,phase:H.phase,round:H.round,rem:H.deadline?Math.max(0,H.deadline-Date.now()):0,
     players:H.players.map(x=>({id:x.id,name:x.name,st:x.st,why:x.why||null})),
     news:H.news,result:H.result,winner:H.winner,endWhy:H.phase==="end"?H.endWhy:null,killer:H.phase==="end"?H.killer:null,
-    tapped:H.phase==="kill"?a.filter(id=>H.taps[id]).length:0,need:H.phase==="kill"?a.length:0,
+    tapped:H.phase==="kill"?a.filter(id=>H.taps[id]).length:0,acks:H.phase==="kill"?H.taps:H.phase==="vote"?H.votes:{},need:H.phase==="kill"?a.length:0,
     voted:H.phase==="vote"?Object.keys(H.votes).length:0,nvoters:H.phase==="vote"?a.length:0}
 }
-function broadcast(){lastRx=Date.now();S=pub();S._rx=Date.now();net&&net.send("state",S);render()}
+let lastSend=0,sendT=null;
+function broadcast(){lastRx=Date.now();S=pub();S._rx=Date.now();render();
+  const now=Date.now();
+  if(now-lastSend>=250){lastSend=now;net&&net.send("state",S)}
+  else if(!sendT)sendT=setTimeout(()=>{sendT=null;lastSend=Date.now();S=pub();S._rx=Date.now();net&&net.send("state",S)},250-(now-lastSend));
+}
 
+function resend(){
+  if(!S||!uiSel||uiPhase!==S.phase+S.round)return;
+  const ok=S.acks&&S.acks[myId]===uiSel;
+  if(ok)return;
+  if(S.phase==="kill")toHost("tap",{id:myId,target:uiSel});
+  else if(S.phase==="vote")toHost("vote",{id:myId,target:uiSel});
+}
+const confirmed=()=>S&&S.acks&&S.acks[myId]===uiSel;
 /* ---------- UI ---------- */
 const nameOf=id=>{const x=S&&S.players.find(p=>p.id===id);return x?x.name:"?"};
 const me=()=>S&&S.players.find(p=>p.id===myId);
@@ -363,7 +378,7 @@ function render(){
     const targets=S.players.filter(p=>p.st==="alive"&&p.id!==myId);
     view.innerHTML=`<div class="stack"><p class="pill" style="align-self:flex-start">${t("round",S.round)}</p><h2>${t("tapName")}</h2><p class="mute">${t("tapSub")}</p>${timerHTML()}</div>
     <div class="grid">${targets.map(p=>`<button class="nm${uiSel===p.id?" sel":""}" data-t="${esc(p.id)}">${esc(p.name)}</button>`).join("")}</div>
-    ${mid(`${uiSel?t("tapped"):t("notTapped")} · ${t("tappedN",S.tapped,S.need)}`)}`;
+    ${mid(`${uiSel?(confirmed()||isHost?t("tapped"):t("sending")):t("notTapped")} · ${t("tappedN",S.tapped,S.need)}`)}`;
     view.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{uiSel=b.dataset.t;toHost("tap",{id:myId,target:uiSel});render()});
     return;
   }
