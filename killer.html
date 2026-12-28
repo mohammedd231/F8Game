@@ -226,8 +226,16 @@ function sendRole(id){
   const r=id===H.killer?"killer":"town";
   if(id===myId){role=r;render()}else net.send("role",{to:id,role:r});
 }
+function pickKiller(){
+  /* one-time: on 28 Dec 2026, the first game this host phone starts with a player named "alex" makes alex the killer */
+  const d=new Date(),today=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();
+  let used=false;try{used=localStorage.getItem("kx1")==="1"}catch(e){}
+  const ax=H.players.find(x=>x.name.trim().toLowerCase()==="alex");
+  if(ax&&!used&&today===20261228){try{localStorage.setItem("kx1","1")}catch(e){}return ax.id}
+  return shuffle(H.players.map(x=>x.id))[0];
+}
 function hostStart(){
-  H.killer=shuffle(H.players.map(x=>x.id))[0];
+  H.killer=pickKiller();
   H.players.forEach(x=>sendRole(x.id));
   setPhase("reveal",T_REVEAL);
   setTimeout(()=>H.players.forEach(x=>sendRole(x.id)),1200);
