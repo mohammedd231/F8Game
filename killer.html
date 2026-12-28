@@ -53,6 +53,7 @@ input.code-in{text-transform:uppercase;letter-spacing:.2em;font-weight:700;text-
 .bar i{display:block;height:100%;background:var(--red);transition:width 1s linear}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .nm{min-height:64px;border-radius:16px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:18px;font-weight:700;padding:6px 8px;overflow-wrap:anywhere}
+.nm.skip{grid-column:1/-1;font-weight:500;color:var(--mute);border-style:dashed}
 .nm.sel{border-color:var(--gold);background:#3a3216}
 .role{border-radius:24px;padding:36px 20px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
 .role.k{background:var(--red)}
@@ -89,7 +90,7 @@ en:{back:"← F8 Games",title:"Killer",tag:"One of you is the killer. Find them 
  rules:["One of you is secretly the killer. Your phone tells you your role. Don't show anyone!",
   "Every round, everyone taps a name within 35 seconds. If you don't tap, you're out.",
   "Only the killer's tap kills. Everyone taps, so nobody can tell who the killer is.",
-  "Then talk and vote. The player with the most votes is out. A tie means nobody is out.",
+  "Then talk and vote, or skip. The player with the most votes is out. A tie, or more skips, means nobody is out.",
   "Innocents win by voting out the killer. The killer wins when only one innocent is left."],
  startsIn:n=>`Game starts in ${n}…`,startNow:"Ready, start now",backBtn:"Back",
  getting:"Getting your role…",youKiller:"You are the KILLER",killerSub:"Each round, tap a name to kill that player. Don't get caught.",
@@ -100,7 +101,7 @@ en:{back:"← F8 Games",title:"Killer",tag:"One of you is the killer. Find them 
  youIdle:"You didn't tap in time, so you're out.",idle:(n,many)=>`${n} didn't tap in time and ${many?"are":"is"} out.`,
  voteSoon:"Voting starts soon. Talk it out!",finalNews:"Only one innocent is left alive. No vote this time…",
  who:"Who is the killer?",voteSub:"Vote for the player you think is the killer.",voted:(a,b)=>`${a}/${b} voted`,deadNoVote:"Dead players can't vote. Watch quietly.",
- tie:"Tie. Nobody is out.",youOut:"You were voted out",youWereInn:"You were innocent. Stay quiet.",votedOut:n=>`${n} was voted out`,stillOut:"…and was innocent. The killer is still out there.",nextRound:"Next round starting…",
+ tie:"Tie. Nobody is out.",skip:"Nobody (skip my vote)",skipped:"Most players skipped. Nobody is out.",youOut:"You were voted out",youWereInn:"You were innocent. Stay quiet.",votedOut:n=>`${n} was voted out`,stillOut:"…and was innocent. The killer is still out there.",nextRound:"Next round starting…",
  innWin:"Innocents win!",killWin:"The killer wins!",killerWas:n=>`The killer was <b>${n}</b>`,
  whyLastNoVote:n=>`Only ${n} innocent was left alive, so there was no vote.`,whyLast:n=>`Only ${n} innocent was left alive.`,whyVoted:"The team voted out the killer.",
  again:"Play again",waitAgain:"Waiting for the host to start again…",leave:"Leave",
@@ -114,7 +115,7 @@ tr:{back:"← F8 Oyunları",title:"Katil",tag:"Aranızdan biri katil. Çok geç 
  rules:["Aranızdan biri gizlice katil. Rolünü telefonun söyleyecek. Kimseye gösterme!",
   "Her turda herkes 35 saniye içinde bir isme dokunur. Dokunmayan oyundan çıkar.",
   "Sadece katilin dokunduğu kişi ölür. Herkes dokunduğu için katilin kim olduğu anlaşılmaz.",
-  "Sonra konuşun ve oylayın. En çok oy alan oyundan çıkar. Oylar eşitse kimse çıkmaz.",
+  "Sonra konuşun ve oylayın ya da pas geçin. En çok oy alan oyundan çıkar. Oylar eşitse ya da pas geçen çoksa kimse çıkmaz.",
   "Masumlar katili oylayıp çıkarırsa kazanır. Sadece bir masum kalırsa katil kazanır."],
  startsIn:n=>`Oyun ${n} saniye içinde başlıyor…`,startNow:"Hazırız, başlat",backBtn:"Geri",
  getting:"Rolün alınıyor…",youKiller:"Sen KATİLSİN",killerSub:"Her turda öldürmek istediğin kişinin adına dokun. Yakalanma.",
@@ -125,7 +126,7 @@ tr:{back:"← F8 Oyunları",title:"Katil",tag:"Aranızdan biri katil. Çok geç 
  youIdle:"Zamanında dokunmadın, oyundan çıktın.",idle:(n)=>`${n} zamanında dokunmadı ve oyundan çıktı.`,
  voteSoon:"Oylama birazdan başlıyor. Tartışın!",finalNews:"Sadece bir masum hayatta kaldı. Bu sefer oylama yok…",
  who:"Katil kim?",voteSub:"Katil olduğunu düşündüğün kişiye oy ver.",voted:(a,b)=>`${a}/${b} oy verdi`,deadNoVote:"Ölüler oy veremez. Sessizce izle.",
- tie:"Berabere. Kimse çıkmadı.",youOut:"Oylamayla çıkarıldın",youWereInn:"Masumdun. Sessiz kal.",votedOut:n=>`${n} oylamayla çıkarıldı`,stillOut:"…ve masumdu. Katil hâlâ aranızda.",nextRound:"Sonraki tur başlıyor…",
+ tie:"Berabere. Kimse çıkmadı.",skip:"Kimse (oyumu kullanmıyorum)",skipped:"Çoğunluk kimseyi seçmedi. Kimse çıkmadı.",youOut:"Oylamayla çıkarıldın",youWereInn:"Masumdun. Sessiz kal.",votedOut:n=>`${n} oylamayla çıkarıldı`,stillOut:"…ve masumdu. Katil hâlâ aranızda.",nextRound:"Sonraki tur başlıyor…",
  innWin:"Masumlar kazandı!",killWin:"Katil kazandı!",killerWas:n=>`Katil: <b>${n}</b>`,
  whyLastNoVote:n=>`Sadece ${n} masum hayatta kaldı, bu yüzden oylama yapılmadı.`,whyLast:n=>`Sadece ${n} masum hayatta kaldı.`,whyVoted:"Takım katili oylayıp çıkardı.",
  again:"Tekrar oyna",waitAgain:"Kurucunun tekrar başlatması bekleniyor…",leave:"Çık",
@@ -209,7 +210,7 @@ function hostRx(ty,p){
     if(aliveIds().every(id=>H.taps[id]))H.deadline=Math.min(H.deadline,Date.now()+1500);
     broadcast();
   }else if(ty==="vote"&&H.phase==="vote"){
-    if(!aliveIds().includes(p.id)||p.target===p.id||!aliveIds().includes(p.target))return;
+    if(!aliveIds().includes(p.id)||p.target===p.id||(p.target!=="__skip"&&!aliveIds().includes(p.target)))return;
     H.votes[p.id]=p.target;
     if(aliveIds().every(id=>H.votes[id]))H.deadline=Math.min(H.deadline,Date.now()+1500);
     broadcast();
@@ -243,10 +244,11 @@ function endKill(){
 }
 function afterNews(){if(aliveInnocents().length<=1){H.endWhy={k:"lastNoVote",n:aliveInnocents().length};return finish("killer")}H.votes={};setPhase("vote",T_VOTE)}
 function endVote(){
-  const n={};Object.values(H.votes).forEach(v=>n[v]=(n[v]||0)+1);
+  const n={};let skipN=0;Object.values(H.votes).forEach(v=>{if(v==="__skip")skipN++;else n[v]=(n[v]||0)+1});
   const top=Math.max(0,...Object.values(n));const lead=Object.keys(n).filter(k=>n[k]===top);
-  const res={out:null,tie:false};
-  if(top===0||lead.length>1)res.tie=true;
+  const res={out:null,tie:false,skip:false};
+  if(skipN>0&&skipN>=top)res.skip=true;
+  else if(top===0||lead.length>1)res.tie=true;
   else{
     const id=lead[0];res.out=id;
     if(id===H.killer){H.result=res;H.endWhy={k:"voted"};return finish("town")}
@@ -379,14 +381,15 @@ function render(){
     if(!alive){view.innerHTML=deadView(t("deadNoVote"));return}
     const cands=S.players.filter(p=>p.st==="alive"&&p.id!==myId);
     view.innerHTML=`<div class="stack"><h2>${t("who")}</h2><p class="mute">${t("voteSub")}</p>${timerHTML()}</div>
-    <div class="grid">${cands.map(p=>`<button class="nm${uiSel===p.id?" sel":""}" data-v="${esc(p.id)}">${esc(p.name)}</button>`).join("")}</div>
+    <div class="grid">${cands.map(p=>`<button class="nm${uiSel===p.id?" sel":""}" data-v="${esc(p.id)}">${esc(p.name)}</button>`).join("")}<button class="nm skip${uiSel==="__skip"?" sel":""}" data-v="__skip">${t("skip")}</button></div>
     ${mid(t("voted",S.voted,S.nvoters))}`;
     view.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{uiSel=b.dataset.v;toHost("vote",{id:myId,target:uiSel});render()});
     return;
   }
   if(ph==="result"){
     const r=S.result||{};let h;
-    if(r.tie)h=`<div class="stack center"><div class="hero">🤝</div><h2>${t("tie")}</h2></div>`;
+    if(r.skip)h=`<div class="stack center"><div class="hero">🤷</div><h2>${t("skipped")}</h2></div>`;
+    else if(r.tie)h=`<div class="stack center"><div class="hero">🤝</div><h2>${t("tie")}</h2></div>`;
     else if(r.out===myId)h=`<div class="role k"><div class="hero">🗳️</div><h2>${t("youOut")}</h2><p>${t("youWereInn")}</p></div>`;
     else h=`<div class="stack center"><div class="hero">🗳️</div><h2>${t("votedOut",esc(nameOf(r.out)))}</h2><p class="mute">${t("stillOut")}</p></div>`;
     view.innerHTML=h+mid(t("nextRound"));
