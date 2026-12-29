@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Prop Hunt · F8 Games</title>
+<meta name="claude:search" content="A 3D multiplayer prop hunt game for phones, played in an office map and joined by a room code, in English or Turkish. Hiders turn into office objects like chairs, plants and boxes and hide for three minutes; then one Hunter walks around and shoots objects to find them. Similar to hide and seek or Garry's Mod Prop Hunt.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d0d13;--card:#1c1d28;--line:#2c2e3d;--ink:#f3f3f7;--mute:#a3a6b8;--red:#e0263c;--blue:#1d6fe0;--gold:#ffd23f;--ok:#2bb673}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);overscroll-behavior:none}
+body{font:17px/1.45 Fredoka,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+button,input{font:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;background:#1b1d26}
+#hud{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;pointer-events:none;z-index:5}
+#hud>*{pointer-events:auto}
+.chip{background:#0d0d13cc;border:2px solid #ffffff22;border-radius:20px;padding:6px 12px;font-size:15px;font-weight:700;white-space:nowrap}
+#role.h{border-color:var(--red);color:#ff8090}#role.s{border-color:var(--blue);color:#8db8ff}#role.o{color:var(--mute)}
+#timer{font-size:20px;color:var(--gold)}
+#lang{min-height:40px;padding:0 12px;border-radius:20px;border:2px solid #ffffff22;background:#0d0d13cc;color:var(--ink);font-size:15px;display:flex;align-items:center;gap:6px}
+#lang span{opacity:.45}#lang span.on{opacity:1;font-weight:700;color:var(--gold)}
+#hint{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 62px);z-index:5;background:#0d0d13cc;border-radius:14px;padding:6px 12px;font-size:14px;color:var(--ink);text-align:center;max-width:92vw;pointer-events:none}
+#cross{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;z-index:4;pointer-events:none}
+#cross::before,#cross::after{content:"";position:absolute;background:#fff;box-shadow:0 0 2px #000}
+#cross::before{left:12px;top:2px;width:2px;height:22px}#cross::after{top:12px;left:2px;height:2px;width:22px}
+#joy{position:fixed;width:120px;height:120px;border-radius:50%;background:#ffffff18;border:2px solid #ffffff40;z-index:4;pointer-events:none;transform:translate(-50%,-50%)}
+#knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:#ffffffaa}
+#joyHint{position:fixed;left:18px;bottom:calc(env(safe-area-inset-bottom) + 18px);z-index:3;color:#ffffff80;font-size:13px;pointer-events:none}
+#shoot{position:fixed;right:22px;bottom:calc(env(safe-area-inset-bottom) + 26px);width:96px;height:96px;border-radius:50%;border:0;background:var(--red);color:#fff;font-weight:700;font-size:18px;z-index:6;box-shadow:0 6px 0 #8a1020}
+#shoot:active{transform:translateY(4px);box-shadow:0 2px 0 #8a1020}
+#shoot.cool{opacity:.55}
+#toast{white-space:pre-line;position:fixed;left:50%;top:38%;transform:translate(-50%,-50%) scale(.9);z-index:7;background:#0d0d13ee;border:2px solid var(--gold);border-radius:18px;padding:12px 18px;font-weight:700;font-size:20px;text-align:center;max-width:88vw;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+#toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#blind{position:fixed;inset:0;z-index:8;background:#07070b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px}
+#blind .big{font-size:64px}#blind h2{margin:0;font-size:30px}#blind b{font-size:44px;color:var(--gold)}
+</style>
+<canvas id="c"></canvas>
+<div id="hud" class="hidden"><span class="chip" id="role"></span><span class="chip" id="timer">0:00</span><button id="lang" aria-label="Language / Dil">🌐 <span data-l="en">EN</span><span data-l="tr">TR</span></button></div>
+<div id="hint" class="hidden"></div>
+<div id="cross" class="hidden"></div>
+<div id="joy" class="hidden"><div id="knob"></div></div>
+<div id="joyHint" class="hidden"></div>
+<button id="shoot" class="hidden">FIRE</button>
+<div id="toast"></div>
+<div id="blind" class="hidden"><div class="big">🙈</div><h2 id="blindT"></h2><p id="blindS" style="margin:0;color:var(--mute)"></p><b id="blindC">3:00</b></div>
+
+<style>
+#ov{position:fixed;inset:0;z-index:10;overflow:auto;background:radial-gradient(120% 80% at 50% 0%,#232845 0%,var(--bg) 60%);touch-action:pan-y}
+#ovIn{max-width:520px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+.top a{color:var(--mute);text-decoration:none;font-size:15px}
+.top .code{font-weight:700;letter-spacing:.06em;color:var(--gold);font-size:15px}
+h1{margin:0;font-size:clamp(34px,10vw,48px);line-height:1.05}
+h2{margin:0;font-size:clamp(26px,8vw,36px);line-height:1.1}
+p{margin:0}
+.mute{color:var(--mute)}
+.stack{display:flex;flex-direction:column;gap:12px}
+#view{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px}
+input{width:100%;min-height:52px;padding:0 16px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:18px}
+input.code-in{text-transform:uppercase;letter-spacing:.2em;font-weight:700;text-align:center}
+.btn{min-height:54px;border:0;border-radius:16px;background:var(--blue);color:#fff;font-weight:700;font-size:19px;padding:0 20px;display:grid;place-items:center;text-decoration:none}
+.btn.alt{background:var(--card);border:2px solid var(--line);color:var(--ink)}
+.btn.ghost{background:none;border:0;color:var(--mute);font-size:16px;min-height:44px;text-decoration:underline}
+.btn:disabled{opacity:.4;cursor:default}
+.or{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:14px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.err{color:#ff7b8a;min-height:1.4em;font-size:15px}
+.hero{font-size:64px;line-height:1}
+.list{display:flex;flex-direction:column;gap:8px}
+.li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-radius:14px;background:var(--card)}
+.li button{border:0;background:none;color:var(--mute);font-size:20px;min-width:44px;min-height:44px}
+.big-code{font-size:56px;font-weight:700;letter-spacing:.12em;color:var(--gold);line-height:1}
+.pill{display:inline-block;padding:4px 10px;border-radius:12px;background:var(--card);font-size:14px;color:var(--mute)}
+.pill.h{background:var(--red);color:#fff}
+.role{border-radius:24px;padding:30px 20px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+.role.h{background:var(--red)}.role.s{background:#1b4fa8}
+.rules{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;counter-reset:r}
+.rules li{counter-increment:r;display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;align-items:start;padding:12px;border-radius:14px;background:var(--card);font-size:16px}
+.rules li::before{content:counter(r);width:36px;height:36px;border-radius:50%;background:var(--blue);color:#fff;font-weight:700;display:grid;place-items:center}
+.center{text-align:center;align-items:center}
+</style>
+<div id="ov"><div id="ovIn">
+  <div class="top"><a href="./" id="back"></a><div style="display:flex;gap:10px;align-items:center"><span class="code" id="topCode"></span><button id="lang2" class="chip" style="color:var(--ink);background:var(--card)" aria-label="Language / Dil">🌐 <span data-l="en">EN</span><span data-l="tr">TR</span></button></div></div>
+  <div id="view"></div>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const SB_URL="https://vuykcfntjnddiponkvnl.supabase.co";
+const SB_KEY="sb_publishable_N_rEQjCq1_PBIs66-kCukw_sq_Tq0uG";
+const Q=location.search,LOCAL=Q.includes("local=1"),F=Q.includes("fast=1")?10:1;
+const MIN=2,MAX=10,T_RULES=20000/F,T_HIDE=180000/F,T_HUNT=240000/F;
+const SPEED={hideS:3.4,huntS:1.4,huntH:4.2,ghost:5};
+
+/* ---------- text EN / TR ---------- */
+const PROP={desk:["desk","masa"],chair:["chair","sandalye"],plant:["plant","bitki"],box:["box","koli"],printer:["printer","yazıcı"],cooler:["water cooler","su sebili"],cabinet:["cabinet","dolap"],bin:["trash bin","çöp kutusu"],sofa:["sofa","kanepe"],lamp:["lamp","lamba"],shelf:["bookshelf","kitaplık"]};
+const TX={
+en:{back:"← F8 Games",title:"Prop Hunt",tag:"Turn into an office object and hide. One Hunter tries to find you. 2–10 players, each on their own phone.",
+ name:"Your name",create:"Create room",or:"or join a room",join:"Join",how:"How to play",needName:"Type your name first",codeLen:"Room code is 4 letters",
+ creating:"Creating…",joining:"Joining…",noNet:"Couldn't connect. Check your internet.",noGL:"Your browser can't show 3D graphics.",notFound:c=>`Room ${c} not found. Check the code.`,
+ room:"Room",roomCode:"Room code",invite:"Friends open f8game.vercel.app → Prop Hunt → type this code",host:"host",you:"you",
+ need:n=>`Need ${n} more player${n>1?"s":""}`,start:n=>`Start game (${n} players)`,waitHost:"Waiting for the host to start…",
+ started:"Game already started",startedSub:"Wait for this game to end, then rejoin.",
+ rules:["One player is the Hunter. Everyone else hides.",
+  "Hiders get 3 minutes: tap any object near you to turn into it, then find a good spot. The Hunter can't see anything during this time.",
+  "Then the hunt starts (4 minutes). The Hunter shoots objects. Hit a disguised player and they're out.",
+  "Hiders can still move, but slowly. Moving objects look suspicious!",
+  "The Hunter wins by finding everyone. Hiders win if anyone is still hidden when time runs out."],
+ controls:"Left thumb: walk · Right thumb: look around",
+ startsIn:n=>`Game starts in ${n}…`,startNow:"Ready, start now",backBtn:"Back",
+ hunterIs:n=>`Hunter: ${n}`,youHunter:"You are the HUNTER",youHider:"You are a HIDER",
+ rHunter:"Hunter",rHider:"Hider",rOut:"Out 👻",
+ hintHide:"Tap any object near you to turn into it",hintHideP:p=>`You're a ${p}. Tap another object to change`,hintHunt:"Hunt is on! Move slowly…",hintHunter:"Find the fake objects and shoot them",hintGhost:"You're out. Fly around and watch",
+ blindT:"You are the Hunter",blindS:"Close your eyes… the hiders are hiding",
+ became:p=>`You're now a ${p}`,tooFar:"Get closer to that object",
+ huntGo:"The hunt begins! 🔫",releasedH:"Go find them!",found:(n,p)=>`${n} was the ${p}!`,youFound:"You were found! 👻",left:n=>`${n} hider${n===1?"":"s"} left`,
+ hunterWin:"The Hunter wins!",hidersWin:"The Hiders win!",survivors:s=>`Still hidden: ${s}`,allFound:"Everyone was found.",
+ again:"Play again",waitAgain:"Waiting for the host to start again…",leave:"Leave",fire:"FIRE"},
+tr:{back:"← F8 Oyunları",title:"Saklambaç",tag:"Bir ofis eşyasına dönüş ve saklan. Bir Avcı seni bulmaya çalışır. 2–10 oyuncu, herkes kendi telefonunda.",
+ name:"Adın",create:"Oda oluştur",or:"ya da bir odaya katıl",join:"Katıl",how:"Nasıl oynanır?",needName:"Önce adını yaz",codeLen:"Oda kodu 4 harfli",
+ creating:"Oluşturuluyor…",joining:"Katılınıyor…",noNet:"Bağlanılamadı. İnternetini kontrol et.",noGL:"Tarayıcın 3D grafik gösteremiyor.",notFound:c=>`${c} odası bulunamadı. Kodu kontrol et.`,
+ room:"Oda",roomCode:"Oda kodu",invite:"Arkadaşların f8game.vercel.app → Saklambaç'ı açıp bu kodu yazsın",host:"kurucu",you:"sen",
+ need:n=>`${n} oyuncu daha gerekli`,start:n=>`Oyunu başlat (${n} oyuncu)`,waitHost:"Kurucunun başlatması bekleniyor…",
+ started:"Oyun zaten başladı",startedSub:"Bu oyunun bitmesini bekle, sonra tekrar katıl.",
+ rules:["Bir oyuncu Avcı olur. Diğer herkes saklanır.",
+  "Saklananların 3 dakikası var: yakınındaki bir eşyaya dokunarak ona dönüş, sonra iyi bir yer bul. Bu sırada Avcı hiçbir şey göremez.",
+  "Sonra av başlar (4 dakika). Avcı eşyalara ateş eder. Kılık değiştirmiş birini vurursa o oyuncu elenir.",
+  "Saklananlar yine hareket edebilir ama yavaşça. Hareket eden eşyalar şüpheli görünür!",
+  "Avcı herkesi bulursa kazanır. Süre bittiğinde hâlâ saklanan biri varsa saklananlar kazanır."],
+ controls:"Sol başparmak: yürü · Sağ başparmak: etrafa bak",
+ startsIn:n=>`Oyun ${n} saniye içinde başlıyor…`,startNow:"Hazırız, başlat",backBtn:"Geri",
+ hunterIs:n=>`Avcı: ${n}`,youHunter:"Sen AVCISIN",youHider:"Sen SAKLANANSIN",
+ rHunter:"Avcı",rHider:"Saklanan",rOut:"Elendi 👻",
+ hintHide:"Yakınındaki bir eşyaya dokunarak ona dönüş",hintHideP:p=>`Kılığın: ${p}. Değiştirmek için başka bir eşyaya dokun`,hintHunt:"Av başladı! Yavaş hareket et…",hintHunter:"Sahte eşyaları bul ve vur",hintGhost:"Elendin. Etrafta uç ve izle",
+ blindT:"Sen Avcısın",blindS:"Gözlerini kapat… saklananlar saklanıyor",
+ became:p=>`Yeni kılığın: ${p}`,tooFar:"O eşyaya biraz daha yaklaş",
+ huntGo:"Av başlıyor! 🔫",releasedH:"Git ve onları bul!",found:(n,p)=>`${n} bulundu! Kılığı: ${p}`,youFound:"Bulundun! 👻",left:n=>`${n} saklanan kaldı`,
+ hunterWin:"Avcı kazandı!",hidersWin:"Saklananlar kazandı!",survivors:s=>`Hâlâ saklı: ${s}`,allFound:"Herkes bulundu.",
+ again:"Tekrar oyna",waitAgain:"Kurucunun tekrar başlatması bekleniyor…",leave:"Çık",fire:"ATEŞ"}
+};
+let LANG;try{LANG=localStorage.getItem("klang")}catch(e){}
+if(LANG!=="en"&&LANG!=="tr")LANG=(navigator.language||"").toLowerCase().startsWith("tr")?"tr":"en";
+const t=(k,...a)=>{const v=TX[LANG][k];return typeof v==="function"?v(...a):v};
+const pn=ty=>PROP[ty]?PROP[ty][LANG==="tr"?1:0]:ty;
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rid=()=>Math.random().toString(36).slice(2,10);
+let myId;try{myId=sessionStorage.getItem("pid")||rid();sessionStorage.setItem("pid",myId)}catch(e){myId=rid()}
+const view=$("#view");
+let net=null,code="",myName="",isHost=false,S=null,lastRx=0,joinT=null,homeErr="",showHow=false;
+
+function setLang(){LANG=LANG==="en"?"tr":"en";try{localStorage.setItem("klang",LANG)}catch(e){}
+  const nm=$("#nm"),cd=$("#cd");const kn=nm&&nm.value,kc=cd&&cd.value;
+  if(S)renderUI();else{homeView();if(kn)$("#nm").value=kn;if(kc)$("#cd").value=kc}}
+$("#lang").onclick=setLang;$("#lang2").onclick=setLang;
+function chrome(){
+  document.documentElement.lang=LANG;$("#back").textContent=t("back");
+  document.querySelectorAll("#lang span,#lang2 span").forEach(s=>s.classList.toggle("on",s.dataset.l===LANG));
+  $("#topCode").textContent=code&&S?t("room")+" "+code:"";$("#shoot").textContent=t("fire");
+}
+let toastT;function toast(m,ms){const e=$("#toast");e.textContent=m;e.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove("on"),ms||2200)}
+let ac;function beep(f,d,ty,v){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=ty||"sine";o.frequency.value=f;g.gain.setValueAtTime(v||.12,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+
+/* ---------- network ---------- */
+function connect(c){
+  if(LOCAL){const bc=new BroadcastChannel("p-"+c);bc.onmessage=e=>rx(e.data.t,e.data.p);net={send:(ty,p)=>bc.postMessage({t:ty,p}),close:()=>bc.close()};return Promise.resolve()}
+  if(!window.supabase)return Promise.reject("lib");
+  const sb=window.supabase.createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:20}}});
+  const ch=sb.channel("prop-"+c,{config:{broadcast:{self:false}}});
+  ch.on("broadcast",{event:"m"},({payload})=>rx(payload.t,payload.p));
+  return new Promise((res,rej)=>{const to=setTimeout(()=>rej("timeout"),10000);
+    ch.subscribe(st=>{if(st==="SUBSCRIBED"){clearTimeout(to);net={send:(ty,p)=>ch.send({type:"broadcast",event:"m",payload:{t:ty,p}}),close:()=>sb.removeChannel(ch)};res()}
+      else if(st==="CHANNEL_ERROR"||st==="TIMED_OUT"){clearTimeout(to);rej(st)}})});
+}
+function toHost(ty,p){if(isHost)hostRx(ty,p);else net&&net.send(ty,p)}
+function rx(ty,p){
+  if(ty==="pos"){onPos(p);return}
+  if(isHost){hostRx(ty,p);return}
+  if(ty==="state"){lastRx=Date.now();const prev=S;S=p;S._rx=Date.now();
+    if(S.players.some(x=>x.id===myId)&&joinT){clearInterval(joinT);joinT=null}
+    onState(prev);}
+}
+
+/* ---------- host logic ---------- */
+let H=null;
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+function hostInit(){H={players:[{id:myId,name:myName,st:"alive"}],phase:"lobby",hunter:null,deadline:0,lastHit:null,winner:null,game:0};setInterval(hostTick,500)}
+const HP=id=>H.players.find(x=>x.id===id);
+const aliveHiders=()=>H.players.filter(x=>x.st==="alive"&&x.id!==H.hunter);
+function hostRx(ty,p){
+  if(ty==="join"){const ex=HP(p.id);if(ex)ex.name=p.name;else if(H.phase==="lobby"&&H.players.length<MAX)H.players.push({id:p.id,name:p.name,st:"alive"});broadcast()}
+  else if(ty==="kick"&&H.phase==="lobby"&&p.id!==myId){H.players=H.players.filter(x=>x.id!==p.id);broadcast()}
+  else if(ty==="start"&&(H.phase==="lobby"||H.phase==="end")&&H.players.length>=MIN){H.players.forEach(x=>x.st="alive");H.lastHit=null;H.winner=null;H.hunter=pickHunter();H.game++;setPhase("rules",T_RULES)}
+  else if(ty==="go"&&H.phase==="rules")setPhase("hide",T_HIDE);
+  else if(ty==="hit"&&H.phase==="hunt"&&p.by===H.hunter){
+    const v=HP(p.target);if(!v||v.st!=="alive"||v.id===H.hunter)return;
+    v.st="out";H.lastHit={id:v.id,prop:p.prop||"box",n:(H.lastHit?H.lastHit.n:0)+1};
+    if(!aliveHiders().length)return finish("hunter");broadcast();
+  }
+}
+const nk=id=>{const x=HP(id);return x?x.name.trim().toLowerCase():id};
+function pickHunter(){
+  let c={},last="";try{c=JSON.parse(localStorage.getItem("pcounts")||"{}");last=localStorage.getItem("plast")||""}catch(e){}
+  const ids=H.players.map(x=>x.id);let pool=ids.filter(id=>nk(id)!==last);if(!pool.length)pool=ids;
+  const low=Math.min(...pool.map(id=>c[nk(id)]||0));const pick=shuffle(pool.filter(id=>(c[nk(id)]||0)===low))[0];
+  c[nk(pick)]=(c[nk(pick)]||0)+1;try{localStorage.setItem("pcounts",JSON.stringify(c));localStorage.setItem("plast",nk(pick))}catch(e){}
+  return pick;
+}
+function setPhase(ph,ms){H.phase=ph;H.deadline=ms?Date.now()+ms:0;broadcast()}
+function finish(w){H.winner=w;setPhase("end",0)}
+function hostTick(){
+  if(!H)return;
+  if(H.deadline&&Date.now()>=H.deadline){const ph=H.phase;H.deadline=0;
+    if(ph==="rules")setPhase("hide",T_HIDE);else if(ph==="hide")setPhase("hunt",T_HUNT);else if(ph==="hunt")finish("hiders");return}
+  if(Date.now()-lastRx>1000)broadcast();
+}
+function pub(){return{host:myId,phase:H.phase,game:H.game,rem:H.deadline?Math.max(0,H.deadline-Date.now()):0,hunter:H.hunter,players:H.players.map(x=>({id:x.id,name:x.name,st:x.st})),lastHit:H.lastHit,winner:H.winner}}
+let lastSend=0,sendT=null;
+function broadcast(){lastRx=Date.now();const prev=S;S=pub();S._rx=Date.now();onState(prev);
+  const now=Date.now();if(now-lastSend>=250){lastSend=now;net&&net.send("state",S)}
+  else if(!sendT)sendT=setTimeout(()=>{sendT=null;lastSend=Date.now();const s=pub();s._rx=Date.now();net&&net.send("state",s)},250-(now-lastSend));
+}
+
+/* ---------- 3D world ---------- */
+const camRay=new THREE.Raycaster(),wallMeshes=[];
+let R=null,scene,cam,world=null,others=new Map(),statics=[],boxes=[],myMesh=null;
+const PLAY={x:-6,z:2};
+const me={x:0,z:0,ry:0,prop:null,yaw:0,pitch:-.15,lastSent:0,sx:null,sz:null,sp:null,sry:null};
+const M={};const mat=c=>M[c]||(M[c]=new THREE.MeshLambertMaterial({color:c}));
+function bx(g,w,h,d,c,x,y,z,ry){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x||0,y||0,z||0);if(ry)m.rotation.y=ry;g.add(m);return m}
+function cy(g,rt,rb,h,c,x,y,z,seg){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg||12),mat(c));m.position.set(x||0,y||0,z||0);g.add(m);return m}
+const BUILD={
+ desk:g=>{bx(g,1.6,.05,.8,0xc89f6a,0,.73,0);[[-.75,-.35],[.75,-.35],[-.75,.35],[.75,.35]].forEach(([x,z])=>bx(g,.05,.72,.05,0x55555e,x,.36,z));bx(g,.55,.34,.04,0x1d2030,0,1.05,-.2);bx(g,.5,.28,.01,0x3b78d8,0,1.05,-.177);bx(g,.06,.18,.06,0x55555e,0,.84,-.22);bx(g,.4,.02,.14,0x2a2a33,0,.765,.12)},
+ chair:g=>{bx(g,.48,.08,.48,0x30343f,0,.46,0);bx(g,.48,.52,.06,0x30343f,0,.78,-.22);cy(g,.03,.03,.38,0x777b86,0,.24,0);bx(g,.5,.04,.08,0x777b86,0,.05,0);bx(g,.08,.04,.5,0x777b86,0,.05,0)},
+ plant:g=>{cy(g,.2,.15,.36,0xc0643f,0,.18,0);[[0,.72,0,.26],[.12,.58,.08,.2],[-.12,.6,-.06,.2],[.04,.92,-.04,.18]].forEach(([x,y,z,r])=>{const m=new THREE.Mesh(new THREE.IcosahedronGeometry(r,0),mat(0x3d9a4b));m.position.set(x,y,z);g.add(m)})},
+ box:g=>{bx(g,.56,.5,.56,0xb98a52,0,.25,0);bx(g,.57,.02,.12,0xd9c79d,0,.505,0)},
+ printer:g=>{bx(g,.62,.4,.52,0x3a3d47,0,.2,0);bx(g,.6,.3,.5,0xe3e5ea,0,.55,0);bx(g,.4,.02,.2,0xffffff,0,.71,.05);bx(g,.12,.05,.02,0x2bb673,.18,.62,.26)},
+ cooler:g=>{bx(g,.36,.95,.36,0xf0f1f4,0,.475,0);const b=cy(g,.15,.15,.45,0x7fb6ff,0,1.18,0);b.material=new THREE.MeshLambertMaterial({color:0x7fb6ff,transparent:true,opacity:.75});bx(g,.08,.06,.04,0x1d6fe0,0,.75,.2)},
+ cabinet:g=>{bx(g,.5,1.3,.6,0x8d939e,0,.65,0);[.3,.65,1.0].forEach(y=>{bx(g,.46,.01,.02,0x5c616b,0,y+.17,.301);bx(g,.14,.03,.02,0x3a3d47,0,y,.31)})},
+ bin:g=>{cy(g,.17,.14,.42,0x2d3038,0,.21,0,10);cy(g,.175,.175,.02,0x1c1e24,0,.42,0,10)},
+ sofa:g=>{bx(g,1.8,.4,.8,0x2f7d7a,0,.2,0);bx(g,1.8,.5,.2,0x2f7d7a,0,.6,-.3);bx(g,.18,.3,.8,0x276a67,-.81,.5,0);bx(g,.18,.3,.8,0x276a67,.81,.5,0);bx(g,.78,.12,.55,0x3a9592,-.4,.46,.08);bx(g,.78,.12,.55,0x3a9592,.4,.46,.08)},
+ lamp:g=>{cy(g,.16,.18,.04,0x2d3038,0,.02,0);cy(g,.02,.02,1.4,0x9aa0aa,0,.72,0);cy(g,.12,.24,.3,0xf6e7b5,0,1.5,0)},
+ shelf:g=>{bx(g,1.2,1.8,.04,0x8a6640,0,.9,-.16);bx(g,.04,1.8,.36,0x8a6640,-.58,.9,0);bx(g,.04,1.8,.36,0x8a6640,.58,.9,0);const cols=[0xd94a3d,0x3b78d8,0xf2b33d,0x2bb673,0x8c5bd6,0xe36fa0];[.05,.5,.95,1.4,1.78].forEach((y,i)=>{bx(g,1.16,.04,.36,0x8a6640,0,y,0);if(i<4)for(let k=0;k<7;k++)bx(g,.11,.32,.24,cols[(k+i*2)%6],-.45+k*.15,y+.18,.02)})},
+};
+const FP={desk:[1.6,.8],chair:[.5,.5],plant:[.42,.42],box:[.56,.56],printer:[.62,.52],cooler:[.36,.36],cabinet:[.5,.6],bin:[.36,.36],sofa:[1.8,.8],lamp:[.36,.36],shelf:[1.2,.4]};
+const HEIGHT={desk:1.2,chair:1,plant:1.1,box:.5,printer:.72,cooler:1.4,cabinet:1.3,bin:.42,sofa:.85,lamp:1.65,shelf:1.8};
+function build(ty){const g=new THREE.Group();BUILD[ty](g);return g}
+function person(color){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.9,4,10),mat(color));b.position.y=.75;g.add(b);bx(g,.36,.12,.08,0x111111,0,1.35,.24);if(color===0xe0263c)bx(g,.08,.08,.6,0x222222,.25,.95,.3);return g}
+
+/* office layout: same on every phone */
+const W=18,D=12;
+const WALLS=[[-W,-D-.1,W,-D+.1],[-W,D-.1,W,D+.1],[-W-.1,-D,-W+.1,D],[W-.1,-D,W+.1,D],
+ [5.9,-D,6.1,-1.3],[5.9,1.3,6.1,D],[6,-.1,11,.1],[13,-.1,W,.1],[-12.1,-D,-11.9,-6],[-W,-6.1,-16,-5.9],[-14,-6.1,-12,-5.9]];
+const PROPS=[];
+const P_=(type,x,z,ry)=>PROPS.push({type,x,z,ry:ry||0});
+[-9,-5,-1,3].forEach(x=>[-8.5,-3.5,4,8.5].forEach(z=>{P_("desk",x,z,0);P_("chair",x,z+.75,Math.PI)}));
+[[-9,-3.5],[3,4],[-5,8.5],[-1,-8.5]].forEach(([x,z])=>P_("bin",x+.95,z-.15));
+P_("plant",-17.4,11.4);P_("plant",5.3,11.4);P_("plant",5.3,-11.4);P_("plant",-11.4,-5.4);P_("plant",-6.5,0);P_("plant",0,0);
+P_("cabinet",-16,11.6,Math.PI);P_("cabinet",-15.4,11.6,Math.PI);P_("cabinet",-14.8,11.6,Math.PI);
+P_("printer",-11,1);P_("cooler",-11,6.2);P_("shelf",-17.7,6,Math.PI/2);P_("shelf",-17.7,3.5,Math.PI/2);
+P_("box",-16,1.5);P_("box",-16.6,2.2,.3);P_("box",-15.5,2.4,.8);P_("lamp",-17.4,-1.5);P_("sofa",-16.5,-3.3,Math.PI/2);
+P_("box",-17.3,-11.3);P_("box",-16.6,-11.4,.4);P_("cabinet",-12.6,-11.5,Math.PI);P_("chair",-15,-9,1.2);
+P_("desk",11,6,0);P_("desk",13,6,0);P_("chair",11,5.2,0);P_("chair",13,5.2,0);P_("chair",11,6.8,Math.PI);P_("chair",13,6.8,Math.PI);P_("chair",14.3,6,-Math.PI/2);P_("chair",9.7,6,Math.PI/2);
+P_("plant",17.4,11.4);P_("plant",6.6,11.4);P_("shelf",17.7,6,-Math.PI/2);P_("sofa",15.5,1.0,Math.PI);P_("lamp",17.4,1);P_("bin",7,0.6);
+P_("cooler",6.7,-11.4);P_("desk",11,-7,0);P_("chair",10.4,-6.2,Math.PI);P_("chair",11.6,-6.2,Math.PI);P_("chair",11,-7.8,0);
+P_("sofa",14.5,-11.3,0);P_("lamp",17.4,-11.4);P_("cabinet",17.5,-4,-Math.PI/2);P_("cabinet",17.5,-5,-Math.PI/2);P_("plant",6.7,-.6);
+P_("box",16.8,-8);P_("box",17.3,-7.4,.5);P_("bin",8,-11.5);P_("printer",9,-.6);P_("plant",17.4,-1.2);
+
+function initWorld(){
+  if(R)return true;
+  try{R=new THREE.WebGLRenderer({canvas:$("#c"),antialias:true,powerPreference:"high-performance"})}catch(e){R=null;return false}
+  R.setPixelRatio(Math.min(devicePixelRatio||1,1.6));
+  scene=new THREE.Scene();scene.background=new THREE.Color(0x1b1d26);scene.fog=new THREE.Fog(0x1b1d26,22,48);
+  cam=new THREE.PerspectiveCamera(70,1,.05,80);
+  scene.add(new THREE.HemisphereLight(0xffffff,0x9a9aa8,1.05));const dl=new THREE.DirectionalLight(0xffffff,.7);dl.position.set(6,12,4);scene.add(dl);
+  world=new THREE.Group();scene.add(world);
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(W*2,D*2),mat(0xbfc3c9));floor.rotation.x=-Math.PI/2;world.add(floor);
+  const carpet=new THREE.Mesh(new THREE.PlaneGeometry(11.8,11.8),mat(0x5c6b8a));carpet.rotation.x=-Math.PI/2;carpet.position.set(12,.005,6);world.add(carpet);
+  const tiles=new THREE.Mesh(new THREE.PlaneGeometry(11.8,11.8),mat(0xe8e2d4));tiles.rotation.x=-Math.PI/2;tiles.position.set(12,.005,-6);world.add(tiles);
+  const ceil=new THREE.Mesh(new THREE.PlaneGeometry(W*2,D*2),mat(0xeceef1));ceil.rotation.x=Math.PI/2;ceil.position.y=3;world.add(ceil);
+  WALLS.forEach(([x1,z1,x2,z2])=>{wallMeshes.push(bx(world,x2-x1,3,z2-z1,0xdcd3c3,(x1+x2)/2,1.5,(z1+z2)/2));boxes.push([x1,z1,x2,z2])});
+  for(let x=-15;x<=15;x+=6)for(let z=-9;z<=9;z+=6)bx(world,1.2,.04,.5,0xffffff,x,2.98,z);
+  PROPS.forEach(p=>{const g=build(p.type);g.position.set(p.x,0,p.z);g.rotation.y=p.ry;g.traverse(o=>o.userData.prop=p.type);world.add(g);statics.push(g);
+    let [w,d]=FP[p.type];if(Math.abs(Math.sin(p.ry))>.7)[w,d]=[d,w];boxes.push([p.x-w/2,p.z-d/2,p.x+w/2,p.z+d/2])});
+  others.forEach(o=>otherMesh(o));addEventListener("resize",resize);resize();requestAnimationFrame(loop);return true;
+}
+function resize(){if(!R)return;R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+function collide(x,z,r){
+  for(const [x1,z1,x2,z2] of boxes){const cx=Math.max(x1,Math.min(x,x2)),cz=Math.max(z1,Math.min(z,z2));const dx=x-cx,dz=z-cz,d2=dx*dx+dz*dz;
+    if(d2<r*r){if(d2>1e-8){const d=Math.sqrt(d2);x=cx+dx/d*r;z=cz+dz/d*r}else{const l=x-x1,ri=x2-x,b=z-z1,f=z2-z,m=Math.min(l,ri,b,f);if(m===l)x=x1-r;else if(m===ri)x=x2+r;else if(m===b)z=z1-r;else z=z2+r}}}
+  return[Math.max(-W+r,Math.min(W-r,x)),Math.max(-D+r,Math.min(D-r,z))];
+}
+function spawn(){
+  const ids=S.players.map(p=>p.id),i=Math.max(0,ids.indexOf(myId));
+  if(myId===S.hunter){me.x=-15;me.z=-9;me.yaw=Math.PI*.75}
+  else{const a=i/ids.length*Math.PI*2;me.x=PLAY.x+Math.cos(a)*1.6;me.z=PLAY.z+Math.sin(a)*1.6;me.yaw=a+Math.PI/2}
+  me.pitch=-.15;me.prop=null;me.ry=me.yaw;setMyMesh();sendPos(true);
+}
+function setMyMesh(){
+  if(!scene)return;
+  if(myMesh){scene.remove(myMesh);myMesh=null}
+  if(role()==="out"||role()==="hunter")return;
+  myMesh=me.prop?build(me.prop):person(0x1d6fe0);scene.add(myMesh);
+}
+function otherMesh(o){
+  if(o.mesh)scene.remove(o.mesh);
+  const isH=S&&o.id===S.hunter;
+  o.mesh=o.prop?build(o.prop):person(isH?0xe0263c:0x1d6fe0);o.mesh.traverse(x=>x.userData.pid=o.id);o.mesh.position.set(o.x,0,o.z);o.mesh.rotation.y=o.ry;scene.add(o.mesh);o.mp=o.prop;
+}
+function onPos(p){
+  if(!S||p.id===myId||p.g!==S.game)return;
+  const pl=S.players.find(x=>x.id===p.id);if(!pl||pl.st!=="alive")return;
+  let o=others.get(p.id);
+  if(!o){o={id:p.id,x:p.x,z:p.z,ry:p.ry,prop:p.p||null};others.set(p.id,o)}
+  o.tx=p.x;o.tz=p.z;o.try=p.ry;o.prop=p.p||null;o.seen=Date.now();
+  if(scene&&(!o.mesh||o.mp!==o.prop))otherMesh(o);
+}
+function sendPos(force){
+  if(!net||!S||role()==="out")return;
+  const now=performance.now();
+  const moved=me.sx===null||Math.abs(me.x-me.sx)>.02||Math.abs(me.z-me.sz)>.02||Math.abs(me.ry-me.sry)>.03||me.prop!==me.sp;
+  if(!force&&!(moved&&now-me.lastSent>180)&&now-me.lastSent<1500)return;
+  me.lastSent=now;me.sx=me.x;me.sz=me.z;me.sry=me.ry;me.sp=me.prop;
+  net.send("pos",{id:myId,g:S.game,x:+me.x.toFixed(2),z:+me.z.toFixed(2),ry:+me.ry.toFixed(2),p:me.prop});
+}
+function role(){if(!S)return"none";const m=S.players.find(x=>x.id===myId);if(!m)return"none";if(m.st==="out")return"out";return myId===S.hunter?"hunter":"hider"}
+
+/* ---------- controls ---------- */
+const input={jx:0,jz:0,keys:{}};
+let joyId=null,joyO=null,lookId=null,lookLast=null,tapStart=null;
+const canvas=$("#c");
+canvas.addEventListener("pointerdown",e=>{
+  if(!S||!["hide","hunt","end"].includes(S.phase))return;
+  canvas.setPointerCapture(e.pointerId);
+  if(e.pointerType!=="mouse"&&e.clientX<innerWidth*.45&&joyId===null){joyId=e.pointerId;joyO={x:e.clientX,y:e.clientY};const j=$("#joy");j.style.left=e.clientX+"px";j.style.top=e.clientY+"px";j.classList.remove("hidden");$("#knob").style.transform="";return}
+  if(lookId===null){lookId=e.pointerId;lookLast={x:e.clientX,y:e.clientY};tapStart={x:e.clientX,y:e.clientY,t:performance.now()}}
+});
+canvas.addEventListener("pointermove",e=>{
+  if(e.pointerId===joyId){let dx=e.clientX-joyO.x,dy=e.clientY-joyO.y;const l=Math.hypot(dx,dy),mx=50;if(l>mx){dx*=mx/l;dy*=mx/l}
+    $("#knob").style.transform=`translate(${dx}px,${dy}px)`;input.jx=dx/mx;input.jz=dy/mx}
+  else if(e.pointerId===lookId){const k=e.pointerType==="mouse"?.005:.0065;me.yaw-=(e.clientX-lookLast.x)*k;me.pitch=Math.max(-1.1,Math.min(.9,me.pitch-(e.clientY-lookLast.y)*k));lookLast={x:e.clientX,y:e.clientY}}
+});
+const endPtr=e=>{
+  if(e.pointerId===joyId){joyId=null;input.jx=input.jz=0;$("#joy").classList.add("hidden")}
+  if(e.pointerId===lookId){lookId=null;if(tapStart&&Math.hypot(e.clientX-tapStart.x,e.clientY-tapStart.y)<10&&performance.now()-tapStart.t<350)onTap(e.clientX,e.clientY);tapStart=null}
+};
+canvas.addEventListener("pointerup",endPtr);canvas.addEventListener("pointercancel",endPtr);
+addEventListener("keydown",e=>{input.keys[e.key.toLowerCase()]=true;if((e.key===" "||e.key==="f")&&role()==="hunter")shoot()});
+addEventListener("keyup",e=>{input.keys[e.key.toLowerCase()]=false});
+const ray=new THREE.Raycaster();
+function onTap(cx,cy){
+  if(role()!=="hider"||!(S.phase==="hide"||S.phase==="hunt"))return;
+  ray.setFromCamera(new THREE.Vector2(cx/innerWidth*2-1,-(cy/innerHeight)*2+1),cam);
+  const hit=ray.intersectObjects(statics,true)[0];if(!hit)return;
+  const ty=hit.object.userData.prop;if(!ty)return;
+  let g=hit.object;while(g.parent&&g.parent!==world)g=g.parent;
+  if(Math.hypot(g.position.x-me.x,g.position.z-me.z)>5){toast(t("tooFar"),1400);return}
+  if(me.prop!==ty){me.prop=ty;me.ry=g.rotation.y;setMyMesh();sendPos(true);beep(700,.08);beep(1050,.1);toast(t("became",pn(ty)),1500);renderUI()}
+}
+let cool=0;
+$("#shoot").addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();shoot()});
+function shoot(){
+  if(role()!=="hunter"||!S||S.phase!=="hunt")return;const now=performance.now();if(now<cool)return;cool=now+700;
+  $("#shoot").classList.add("cool");setTimeout(()=>$("#shoot").classList.remove("cool"),700);
+  ray.setFromCamera(new THREE.Vector2(0,0),cam);
+  const targets=[world];others.forEach(o=>o.mesh&&targets.push(o.mesh));
+  const hit=ray.intersectObjects(targets,true)[0];
+  beep(160,.12,"square",.18);
+  const end=hit?hit.point.clone():ray.ray.at(30,new THREE.Vector3());tracer(end);
+  if(hit&&hit.object.userData.pid){const o=others.get(hit.object.userData.pid);toHost("hit",{by:myId,target:hit.object.userData.pid,prop:o&&o.prop})}
+}
+function tracer(end){
+  const start=new THREE.Vector3(.18,-.18,-.4).applyMatrix4(cam.matrixWorld);
+  const g=new THREE.BufferGeometry().setFromPoints([start,end]);const l=new THREE.Line(g,new THREE.LineBasicMaterial({color:0xffe066}));scene.add(l);
+  const fl=new THREE.Mesh(new THREE.SphereGeometry(.07,8,6),new THREE.MeshBasicMaterial({color:0xfff2a0}));fl.position.copy(end);scene.add(fl);
+  setTimeout(()=>{scene.remove(l);scene.remove(fl);g.dispose()},140);
+}
+if(LOCAL)Object.defineProperty(window,"__p",{value:{state:()=>S,me,others,role,shoot,tapProp:i=>{const g=statics[i];me.x=g.position.x+1;me.z=g.position.z+1;const v=new THREE.Vector3(g.position.x,.4,g.position.z);cam.position.set(me.x,1.4,me.z);cam.lookAt(v);cam.updateMatrixWorld();v.project(cam);onTap((v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight)},aimAt:id=>{const o=others.get(id);if(!o)return false;const dx=o.x-me.x,dz=o.z-me.z;me.yaw=Math.atan2(-dx,-dz);const h=(HEIGHT[o.prop]||1.4)*.5;me.pitch=Math.atan2(h-1.6,Math.hypot(dx,dz));return true}}});
+
+/* ---------- loop ---------- */
+let last=performance.now();
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(!S||!["hide","hunt","end"].includes(S.phase))return;
+  const r=role(),ph=S.phase;
+  let sp=0;
+  if(r==="out")sp=SPEED.ghost;
+  else if(ph==="hide")sp=r==="hider"?SPEED.hideS:0;
+  else if(ph==="hunt")sp=r==="hunter"?SPEED.huntH:SPEED.huntS;
+  else sp=SPEED.hideS;
+  let fx=input.jx,fz=input.jz;const k=input.keys;
+  if(k.w||k.arrowup)fz-=1;if(k.s||k.arrowdown)fz+=1;if(k.a||k.arrowleft)fx-=1;if(k.d||k.arrowright)fx+=1;
+  const l=Math.hypot(fx,fz);if(l>1){fx/=l;fz/=l}
+  if(sp&&l>.05){
+    const sn=Math.sin(me.yaw),cs=Math.cos(me.yaw);
+    const vx=(fx*cs+fz*sn)*sp*dt,vz=(-fx*sn+fz*cs)*sp*dt;
+    let nx=me.x+vx,nz=me.z+vz;
+    if(r!=="out")[nx,nz]=collide(nx,nz,.3);else{nx=Math.max(-W+.3,Math.min(W-.3,nx));nz=Math.max(-D+.3,Math.min(D-.3,nz))}
+    me.x=nx;me.z=nz;if(r==="hider")me.ry=Math.atan2(-vx,-vz)+(me.prop?0:0);
+  }
+  if(myMesh){myMesh.position.set(me.x,0,me.z);myMesh.rotation.y=me.ry}
+  if(r==="hunter"||r==="out"){
+    cam.position.set(me.x,r==="out"?2.2:1.6,me.z);
+  }else{
+    const h=me.prop?Math.max(.6,(HEIGHT[me.prop]||1)*.8):1.3,dist=3.2;
+    const cp=Math.cos(me.pitch);let cx=me.x+Math.sin(me.yaw)*dist*cp,cz=me.z+Math.cos(me.yaw)*dist*cp,cyy=h+.6-Math.sin(me.pitch)*dist;
+    cyy=Math.max(.3,Math.min(2.85,cyy));
+    const tgt=new THREE.Vector3(me.x,h,me.z),want=new THREE.Vector3(cx,cyy,cz),dir=want.clone().sub(tgt),len=dir.length();dir.normalize();
+    camRay.set(tgt,dir);camRay.far=len;const hit=camRay.intersectObjects(wallMeshes,false)[0];
+    if(hit)want.copy(tgt).addScaledVector(dir,Math.max(.4,hit.distance-.25));
+    want.x=Math.max(-W+.2,Math.min(W-.2,want.x));want.z=Math.max(-D+.2,Math.min(D-.2,want.z));
+    cam.position.copy(want);
+  }
+  cam.rotation.order="YXZ";cam.rotation.set(me.pitch,me.yaw,0);
+  others.forEach(o=>{if(!o.mesh)return;const a=Math.min(1,dt*10);o.x+=(o.tx-o.x)*a;o.z+=(o.tz-o.z)*a;let d=o.try-o.ry;d=Math.atan2(Math.sin(d),Math.cos(d));o.ry+=d*a;o.mesh.position.set(o.x,0,o.z);o.mesh.rotation.y=o.ry;
+    o.mesh.visible=!(r==="hunter"&&ph==="hide")});
+  sendPos(false);
+  R.render(scene,cam);
+}
+
+/* ---------- state + UI ---------- */
+const fmt=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+function remS(){if(!S||!S.rem)return 0;return Math.max(0,Math.ceil((S.rem-(Date.now()-S._rx))/1000))}
+const nameOf=id=>{const x=S&&S.players.find(p=>p.id===id);return x?x.name:"?"};
+let lastPhase="",lastGame=-1,lastHitN=0;
+function onState(prev){
+  const ph=S.phase;
+  if(S.game!==lastGame&&ph!=="lobby"){lastGame=S.game;lastHitN=0;others.forEach(o=>o.mesh&&scene&&scene.remove(o.mesh));others.clear();if(myMesh&&scene){scene.remove(myMesh);myMesh=null}}
+  if(ph!==lastPhase){
+    const was=lastPhase;lastPhase=ph;
+    if(ph==="hide"){if(!initWorld()){homeErr=t("noGL")}spawn();beep(520,.15);
+      toast(role()==="hunter"?t("blindT"):t("hintHide"),2600)}
+    if(ph==="hunt"){if(role()==="hider"&&!me.prop){me.prop="box";setMyMesh();sendPos(true)}
+      beep(880,.2);setTimeout(()=>beep(1320,.25),160);toast(role()==="hunter"?t("releasedH"):t("huntGo"),2200)}
+  }
+  if(S.lastHit&&S.lastHit.n!==lastHitN){lastHitN=S.lastHit.n;const h=S.lastHit;
+    const o=others.get(h.id);if(o&&o.mesh){scene.remove(o.mesh)}others.delete(h.id);
+    if(h.id===myId){if(myMesh){scene.remove(myMesh);myMesh=null}me.prop=null;toast(t("youFound"),2600);beep(200,.4,"sawtooth")}
+    else{const left=S.players.filter(p=>p.st==="alive"&&p.id!==S.hunter).length;toast(t("found",nameOf(h.id),pn(h.prop))+"\n"+t("left",left),2600);beep(990,.15)}}
+  S.players.forEach(p=>{if(p.st!=="alive"){const o=others.get(p.id);if(o){o.mesh&&scene.remove(o.mesh);others.delete(p.id)}}});
+  renderUI();
+}
+setInterval(()=>{
+  if(!S)return;const r=remS();
+  $("#timer").textContent=fmt(r);$("#blindC").textContent=fmt(r);
+  const rl=$("#rl");if(rl)rl.textContent=t("startsIn",r);
+  others.forEach((o,id)=>{if(o.seen&&Date.now()-o.seen>8000&&o.mesh){scene.remove(o.mesh);others.delete(id)}});
+},500);
+
+function rulesHTML(){return`<ol class="rules">${t("rules").map(r=>`<li>${esc(r)}</li>`).join("")}</ol><p class="mute" style="text-align:center">${t("controls")}</p>`}
+function showOverlay(on){$("#ov").classList.toggle("hidden",!on);["#hud","#cross","#hint","#joyHint"].forEach(s=>$(s).classList.toggle("hidden",on))}
+function homeView(){
+  chrome();showOverlay(true);
+  if(showHow){view.innerHTML=`<div class="stack"><h2>${t("how")}</h2>${rulesHTML()}<button class="btn alt" id="hb">${t("backBtn")}</button></div>`;$("#hb").onclick=()=>{showHow=false;homeView()};return}
+  view.innerHTML=`<div class="stack center"><div class="hero">🪴</div><h1>${t("title")}</h1><p class="mute">${t("tag")}</p></div>
+  <div class="stack">
+    <input id="nm" maxlength="14" placeholder="${esc(t("name"))}" autocomplete="off" value="${esc(myName)}">
+    <button class="btn" id="create">${t("create")}</button>
+    <div class="or">${t("or")}</div>
+    <input id="cd" class="code-in" maxlength="4" placeholder="CODE" autocomplete="off">
+    <button class="btn alt" id="join">${t("join")}</button>
+    <button class="btn ghost" id="how">${t("how")}</button>
+    <div class="err" id="err">${esc(homeErr)}</div>
+  </div>`;
+  $("#how").onclick=()=>{myName=$("#nm").value.trim();showHow=true;homeView()};
+  const say=m=>{homeErr=m;$("#err").textContent=m};
+  const getName=()=>{const n=$("#nm").value.trim();if(!n){say(t("needName"));$("#nm").focus()}return n};
+  const glOK=()=>{if(window.THREE)return true;say(t("noNet"));return false};
+  $("#create").onclick=async()=>{const n=getName();if(!n||!glOK())return;myName=n;
+    const c=Array.from({length:4},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.random()*24|0]).join("");say(t("creating"));
+    try{await connect(c)}catch(e){say(t("noNet"));return}homeErr="";code=c;isHost=true;hostInit();broadcast()};
+  $("#join").onclick=async()=>{const n=getName();if(!n||!glOK())return;myName=n;
+    const c=$("#cd").value.trim().toUpperCase();if(c.length!==4){say(t("codeLen"));return}say(t("joining"));
+    try{await connect(c)}catch(e){say(t("noNet"));return}code=c;isHost=false;
+    const send=()=>toHost("join",{id:myId,name:myName});send();joinT=setInterval(send,2000);
+    setTimeout(()=>{if(!S){clearInterval(joinT);joinT=null;net.close();net=null;code="";homeErr=t("notFound",c);homeView()}},7000)};
+}
+function renderUI(){
+  if(!S)return;chrome();
+  const m=S.players.find(p=>p.id===myId),ph=S.phase,host=S.host===myId,r=role();
+  const mid=s=>`<p class="mute" style="text-align:center">${s}</p>`;
+  const inGame=ph==="hide"||ph==="hunt";
+  showOverlay(!inGame&&!(ph==="end"&&false));
+  $("#blind").classList.toggle("hidden",!(ph==="hide"&&r==="hunter"));
+  $("#blindT").textContent=t("blindT");$("#blindS").textContent=t("blindS");
+  $("#shoot").classList.toggle("hidden",!(ph==="hunt"&&r==="hunter"));
+  $("#cross").classList.toggle("hidden",!(inGame&&r==="hunter"));
+  const ro=$("#role");ro.className="chip "+(r==="hunter"?"h":r==="out"?"o":"s");ro.textContent=r==="hunter"?t("rHunter"):r==="out"?t("rOut"):t("rHider");
+  const hint=$("#hint");
+  hint.textContent=r==="out"?t("hintGhost"):r==="hunter"?(ph==="hunt"?t("hintHunter"):""):ph==="hide"?(me.prop?t("hintHideP",pn(me.prop)):t("hintHide")):t("hintHunt");
+  hint.classList.toggle("hidden",!inGame||!hint.textContent);
+  $("#joyHint").textContent=t("controls");$("#joyHint").classList.toggle("hidden",!inGame);
+  if(inGame)return;
+  if(!m){view.innerHTML=`<div class="stack center"><h2>${t("started")}</h2><p class="mute">${t("startedSub")}</p></div>`;return}
+  if(ph==="lobby"){const left=MIN-S.players.length;
+    view.innerHTML=`<div class="stack center"><p class="mute">${t("roomCode")}</p><div class="big-code">${esc(code)}</div><p class="mute">${t("invite")}</p></div>
+    <div class="list">${S.players.map(p=>`<div class="li"><span>${esc(p.name)}${p.id===S.host?` <span class="pill">${t("host")}</span>`:""}${p.id===myId?` <span class="pill">${t("you")}</span>`:""}</span>${host&&p.id!==myId?`<button data-kick="${esc(p.id)}" aria-label="✕ ${esc(p.name)}">✕</button>`:""}</div>`).join("")}</div>
+    ${host?`<button class="btn" id="start" ${left>0?"disabled":""}>${left>0?t("need",left):t("start",S.players.length)}</button>`:mid(t("waitHost"))}`;
+    view.querySelectorAll("[data-kick]").forEach(b=>b.onclick=()=>toHost("kick",{id:b.dataset.kick}));
+    const st=$("#start");if(st)st.onclick=()=>toHost("start",{});return}
+  if(ph==="rules"){const iH=myId===S.hunter;
+    view.innerHTML=`<div class="role ${iH?"h":"s"}"><div class="hero">${iH?"🔫":"🪴"}</div><h2>${iH?t("youHunter"):t("youHider")}</h2><p>${esc(t("hunterIs",nameOf(S.hunter)))}</p></div>
+    <div class="stack"><h2 style="font-size:24px">${t("how")}</h2>${rulesHTML()}</div>${mid(`<span id="rl">${t("startsIn",remS())}</span>`)}
+    ${host?`<button class="btn" id="go">${t("startNow")}</button>`:""}`;
+    const g=$("#go");if(g)g.onclick=()=>toHost("go",{});return}
+  if(ph==="end"){const hw=S.winner==="hunter";const surv=S.players.filter(p=>p.st==="alive"&&p.id!==S.hunter).map(p=>esc(p.name));
+    view.innerHTML=`<div class="role ${hw?"h":"s"}"><div class="hero">${hw?"🔫":"🎉"}</div><h2>${hw?t("hunterWin"):t("hidersWin")}</h2><p>${esc(t("hunterIs",nameOf(S.hunter)))}</p><p style="opacity:.9">${surv.length?t("survivors",surv.join(", ")):t("allFound")}</p></div>
+    ${host?`<button class="btn" id="again">${t("again")}</button>`:mid(t("waitAgain"))}<a class="btn alt" href="./">${t("leave")}</a>`;
+    const a=$("#again");if(a)a.onclick=()=>toHost("start",{});return}
+}
+addEventListener("beforeunload",e=>{if(S&&(S.phase==="hide"||S.phase==="hunt"))e.preventDefault()});
+homeView();
+}
+</script>
+</body>
+</html>
